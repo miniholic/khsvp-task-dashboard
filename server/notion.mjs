@@ -1,9 +1,11 @@
 // Notion API Integration Service
-// Uses native Node fetch (available in Node 18+) without external dependencies
+// Uses native Node fetch without external dependencies
 
 export const DB_IDS = {
   monthlyReports: process.env.NOTION_MONTHLY_REPORT_DB_ID || '3fc72503-127e-800d-90b3-d87b0efbc8a5',
+  monthlyReportsAlt: '3fc72503-127e-8099-a27b-000b811ca8df',
   tasks: process.env.NOTION_TASKS_DB_ID || '3fc72503-127e-807c-a90c-000b5b9d78ef',
+  tasksAlt: '3fc72503-127e-80d0-a379-eba959ba6c0e',
   departments: process.env.NOTION_DEPT_DB_ID || '3fc72503-127e-8092-bb6e-000bb354e0cd',
   upperTasks: process.env.NOTION_UPPER_TASKS_DB_ID || '3fc72503-127e-8004-9b6c-000b65ddc754',
 };
@@ -32,51 +34,70 @@ export function getPlainText(prop) {
   return '';
 }
 
-// Fetch all pages from a database via Notion REST API
-export async function queryNotionDatabase(apiKey, databaseId, filter = null) {
-  const cleanId = databaseId.replace(/-/g, '');
-  const url = `https://api.notion.com/v1/databases/${cleanId}/query`;
-  
-  let results = [];
-  let hasMore = true;
-  let startCursor = undefined;
+// Fetch all pages from a database via Notion REST API with alternative ID fallback
+export async function queryNotionDatabase(apiKey, databaseId, filter = null, altId = null) {
+  const tryIds = [databaseId];
+  if (altId && altId !== databaseId) tryIds.push(altId);
 
-  while (hasMore) {
-    const body = {
-      page_size: 100,
-      ...(startCursor ? { start_cursor: startCursor } : {}),
-      ...(filter ? { filter } : {})
-    };
+  let lastError = null;
 
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Notion-Version': '2022-06-28',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    });
+  for (const idToTry of tryIds) {
+    const cleanId = idToTry.replace(/-/g, '');
+    const url = `https://api.notion.com/v1/databases/${cleanId}/query`;
+    
+    let results = [];
+    let hasMore = true;
+    let startCursor = undefined;
+    let success = false;
 
-    if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`Notion API error (${response.status}): ${errText}`);
+    try {
+      while (hasMore) {
+        const body = {
+          page_size: 100,
+          ...(startCursor ? { start_cursor: startCursor } : {}),
+          ...(filter ? { filter } : {})
+        };
+
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${apiKey}`,
+            'Notion-Version': '2022-06-28',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+        });
+
+        if (!response.ok) {
+          const errData = await response.json().catch(() => ({}));
+          const errMsg = errData.message || response.statusText;
+          throw new Error(`Notion API error (${response.status}): ${errMsg}`);
+        }
+
+        const data = await response.json();
+        results = results.concat(data.results || []);
+        hasMore = data.has_more;
+        startCursor = data.next_cursor;
+      }
+      success = true;
+      return results;
+    } catch (err) {
+      lastError = err;
+      // If 404, try alternate ID if available
+      if (err.message.includes('404') && tryIds.indexOf(idToTry) < tryIds.length - 1) {
+        continue;
+      }
     }
-
-    const data = await response.json();
-    results = results.concat(data.results || []);
-    hasMore = data.has_more;
-    startCursor = data.next_cursor;
   }
 
-  return results;
+  throw lastError;
 }
 
 // Fetch complete live dataset from Notion
 export async function fetchLiveDashboardData(apiKey) {
   console.log('🔄 Fetching live data from Notion API...');
 
-  // 1. Fetch monthly reports where '최신현황 연결과제' is not empty
+  // Filter for monthly reports with connected tasks
   const monthlyFilter = {
     property: '최신현황 연결과제',
     relation: {
@@ -85,16 +106,15 @@ export async function fetchLiveDashboardData(apiKey) {
   };
 
   const [monthlyPages, deptPages, upperTaskPages, taskPages] = await Promise.all([
-    queryNotionDatabase(apiKey, DB_IDS.monthlyReports, monthlyFilter),
+    queryNotionDatabase(apiKey, DB_IDS.monthlyReports, monthlyFilter, DB_IDS.monthlyReportsAlt),
     queryNotionDatabase(apiKey, DB_IDS.departments),
     queryNotionDatabase(apiKey, DB_IDS.upperTasks),
-    queryNotionDatabase(apiKey, DB_IDS.tasks),
+    queryNotionDatabase(apiKey, DB_IDS.tasks, null, DB_IDS.tasksAlt),
   ]);
 
   console.log(`✅ Retrieved from Notion: ${monthlyPages.length} reports, ${taskPages.length} tasks, ${deptPages.length} depts, ${upperTaskPages.length} upper tasks`);
 
-  // Build ID lookup maps (support both with dashes and stripped)
-  const normId = (id) => id.replace(/-/g, '').toLowerCase();
+  const normId = (id) => (id || '').replace(/-/g, '').toLowerCase();
 
   const deptMap = new Map();
   deptPages.forEach(p => {
@@ -134,20 +154,16 @@ export async function fetchLiveDashboardData(apiKey) {
     taskMap.set(normId(p.id), item);
   });
 
-  // Transform monthly reports into standardized tasks list
   const dataset = monthlyPages.map(page => {
     const p = page.properties;
     
-    // Connected task relation
     const connectedTaskIds = (p['최신현황 연결과제']?.relation || p['실행과제']?.relation || []).map(r => normId(r.id));
     const task = connectedTaskIds.length > 0 ? taskMap.get(connectedTaskIds[0]) : null;
 
-    // Connected department relation
     const reportDeptIds = (p['보고부서']?.relation || []).map(r => normId(r.id));
     const deptId = reportDeptIds.length > 0 ? reportDeptIds[0] : (task && task.deptIds.length > 0 ? task.deptIds[0] : null);
     const dept = deptId ? deptMap.get(deptId) : null;
 
-    // Connected upper task relation
     const upperTaskId = task && task.upperTaskIds.length > 0 ? task.upperTaskIds[0] : null;
     const upperTask = upperTaskId ? upperTaskMap.get(upperTaskId) : null;
 
@@ -191,7 +207,6 @@ export async function fetchLiveDashboardData(apiKey) {
     };
   });
 
-  // Calculate departments aggregation
   const depts = {};
   dataset.forEach(d => {
     const key = d.departmentName;
@@ -202,7 +217,6 @@ export async function fetchLiveDashboardData(apiKey) {
     depts[key].totalProgress += d.progress;
   });
 
-  // Calculate upper tasks aggregation
   const upperTasks = {};
   dataset.forEach(d => {
     const key = d.upperTaskName;
