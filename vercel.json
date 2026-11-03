@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "name": "notion-meeting-dashboard",
+  "buildCommand": "echo 'Static build ready'",
+  "outputDirectory": ".",
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
