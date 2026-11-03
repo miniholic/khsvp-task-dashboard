@@ -1,10 +1,10 @@
 {
   "version": 2,
   "name": "notion-meeting-dashboard",
-  "buildCommand": "echo 'Static build ready'",
-  "outputDirectory": ".",
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/api/(.*)", "destination": "/api/$1" },
+    { "source": "/data/(.*)", "destination": "/public/data/$1" },
+    { "source": "/((?!api/|data/).*)", "destination": "/index.html" }
   ]
 }
