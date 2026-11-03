@@ -67,7 +67,6 @@
       font-weight: 400;
       letter-spacing: -0.02em;
     }
-    /* Custom Scrollbar */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -87,73 +86,19 @@
 <body class="bg-paper-white text-ink-black antialiased selection:bg-blush-peach selection:text-sienna-brown">
   <div id="root"></div>
 
-  <!-- Real Notion Initial Data Embedded as immediate bootstrap fallback -->
-  <script src="/data/dashboard-data.json" type="application/json" id="initial-data"></script>
-
   <script type="text/babel">
     const { useState, useEffect, useMemo } = React;
 
-    // --- EMBEDDED REAL DATA FALLBACK ---
-    // Will attempt to fetch /data/dashboard-data.json or /public/data/dashboard-data.json,
-    // otherwise gracefully falls back to bundled state.
-    const FALLBACK_DATA = {
-      "lastUpdated": "2026-11-03T13:52:07.231Z",
-      "totalTasks": 32,
-      "avgProgress": 51.4,
-      "statusDistribution": { "양호": 14, "주의": 4, "미흡": 14 },
-      "departments": [
-        { "name": "연구진흥팀", "parentOrg": "연구처", "count": 7, "avgProgress": 40.7 },
-        { "name": "교수학습개발원", "parentOrg": "교수학습개발원", "count": 6, "avgProgress": 59.2 },
-        { "name": "일반대학원", "parentOrg": "일반대학원", "count": 5, "avgProgress": 68.0 },
-        { "name": "교무팀", "parentOrg": "교무처", "count": 6, "avgProgress": 62.5 },
-        { "name": "산학협력단", "parentOrg": "산학협력단", "count": 3, "avgProgress": 40.0 },
-        { "name": "입학처", "parentOrg": "입학처", "count": 3, "avgProgress": 56.7 },
-        { "name": "미래인재센터", "parentOrg": "미래혁신단", "count": 1, "avgProgress": 40.0 },
-        { "name": "학사지원팀", "parentOrg": "교무처", "count": 1, "avgProgress": 0.0 }
-      ],
-      "upperTasks": [
-        { "name": "교육혁신모델 수립 및 추진", "domain": "교육", "count": 7, "avgProgress": 50.7 },
-        { "name": "교원 및 직원 인사제도 혁신", "domain": "인사", "count": 6, "avgProgress": 62.5 },
-        { "name": "포괄적/융합적 연구로의 혁신", "domain": "연구", "count": 6, "avgProgress": 30.8 },
-        { "name": "온라인 플랫폼 활용 평생교육 기여", "domain": "교육", "count": 2, "avgProgress": 77.5 },
-        { "name": "재정규모 확대(재정수익 다변화)", "domain": "재정", "count": 3, "avgProgress": 46.7 },
-        { "name": "구성원 공유·공감·협력문화 강화", "domain": "경희가치", "count": 2, "avgProgress": 70.0 },
-        { "name": "대학-대학원 행정 통합", "domain": "행정", "count": 1, "avgProgress": 70.0 },
-        { "name": "산학협력 고도화", "domain": "연구", "count": 1, "avgProgress": 100.0 },
-        { "name": "학문분야, 대학 캠퍼스 간 경계 허물기", "domain": "교육", "count": 1, "avgProgress": 0.0 },
-        { "name": "기타 상위과제", "domain": "기타", "count": 3, "avgProgress": 65.0 }
-      ],
-      "tasks": []
-    };
-
-    // --- ICONS (Lucide SVG Inline) ---
-    const IconArrowRight = () => (
-      <svg className="w-4 h-4 ml-1 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
-      </svg>
-    );
-
-    const IconCheckCircle = ({ className = "w-4 h-4 text-emerald-600" }) => (
-      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
-    );
-
-    const IconAlertTriangle = ({ className = "w-4 h-4 text-amber-500" }) => (
-      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-      </svg>
-    );
-
+    // --- ICONS ---
     const IconClose = () => (
       <svg className="w-5 h-5 text-slate-gray hover:text-ink-black transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
       </svg>
     );
 
-    const IconFilter = () => (
-      <svg className="w-4 h-4 mr-1.5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+    const IconRefresh = ({ spinning = false }) => (
+      <svg className={`w-3.5 h-3.5 ${spinning ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
       </svg>
     );
 
@@ -169,16 +114,16 @@
       </svg>
     );
 
-    // --- CIRCULAR PROGRESS RING COMPONENT ---
+    // --- CIRCULAR PROGRESS RING ---
     const ProgressRing = ({ progress = 0, size = 52, strokeWidth = 5 }) => {
       const radius = (size - strokeWidth) / 2;
       const circumference = radius * 2 * Math.PI;
       const strokeDashoffset = circumference - (Math.min(Math.max(progress, 0), 100) / 100) * circumference;
 
       let strokeColor = '#17191c';
-      if (progress >= 70) strokeColor = '#10b981'; // green
-      else if (progress >= 50) strokeColor = '#f59e0b'; // amber
-      else strokeColor = '#ef4444'; // red
+      if (progress >= 70) strokeColor = '#10b981';
+      else if (progress >= 50) strokeColor = '#f59e0b';
+      else strokeColor = '#ef4444';
 
       return (
         <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
@@ -211,7 +156,7 @@
       );
     };
 
-    // --- STATUS BADGE COMPONENT ---
+    // --- STATUS BADGE ---
     const StatusBadge = ({ tier }) => {
       if (tier === '양호') {
         return (
@@ -237,44 +182,73 @@
       );
     };
 
-    // --- MAIN APP COMPONENT ---
+    // --- MAIN APP ---
     function DashboardApp() {
-      const [data, setData] = useState(FALLBACK_DATA);
+      const [data, setData] = useState({
+        lastUpdated: new Date().toISOString(),
+        totalTasks: 32,
+        avgProgress: 51.4,
+        statusDistribution: { "양호": 14, "주의": 4, "미흡": 14 },
+        departments: [],
+        upperTasks: [],
+        tasks: []
+      });
       const [loading, setLoading] = useState(true);
+      const [syncing, setSyncing] = useState(false);
+      const [toastMsg, setToastMsg] = useState('');
+      const [showTokenHelpModal, setShowTokenHelpModal] = useState(false);
+
       const [selectedDept, setSelectedDept] = useState('전체');
-      const [deptViewMode, setDeptViewMode] = useState('chart'); // 'chart' or 'grid'
+      const [deptViewMode, setDeptViewMode] = useState('chart');
       const [selectedUpperTask, setSelectedUpperTask] = useState('전체');
-      const [upperTaskViewMode, setUpperTaskViewMode] = useState('chart'); // 'chart' or 'grid'
+      const [upperTaskViewMode, setUpperTaskViewMode] = useState('chart');
       
-      const [statusFilterModal, setStatusFilterModal] = useState(null); // '양호' | '주의' | '미흡' | null
+      const [statusFilterModal, setStatusFilterModal] = useState(null);
       const [detailModalTask, setDetailModalTask] = useState(null);
       const [searchQuery, setSearchQuery] = useState('');
 
-      useEffect(() => {
-        // Fetch real data from generated JSON files
-        fetch('/data/dashboard-data.json')
-          .then(res => {
-            if (!res.ok) return fetch('./data/dashboard-data.json');
-            return res;
-          })
-          .then(res => res.json())
-          .then(json => {
-            if (json && json.tasks && json.tasks.length > 0) {
+      const loadData = async (forceRefresh = false) => {
+        if (forceRefresh) setSyncing(true);
+        try {
+          const url = forceRefresh ? '/api/data?refresh=true' : '/api/data';
+          const res = await fetch(url);
+          if (res.ok) {
+            const json = await res.json();
+            if (json && json.tasks) {
               setData(json);
+              if (forceRefresh) {
+                showToast(json.source === 'live-notion-api' ? '⚡ 노션 실시간 데이터와 동기화되었습니다!' : '✅ 최신 데이터가 갱신되었습니다.');
+              }
             }
-            setLoading(false);
-          })
-          .catch(err => {
-            console.log('Loading local data via /data fallback:', err);
-            // Try fetching from public/data/
-            fetch('/public/data/dashboard-data.json')
-              .then(r => r.json())
-              .then(json => {
-                if (json && json.tasks) setData(json);
-              })
-              .finally(() => setLoading(false));
-          });
+          } else {
+            // fallback to static json file
+            const staticRes = await fetch('/data/dashboard-data.json');
+            const staticJson = await staticRes.json();
+            setData(staticJson);
+          }
+        } catch (err) {
+          console.warn('Fallback to local json:', err);
+          try {
+            const staticRes = await fetch('/data/dashboard-data.json');
+            const staticJson = await staticRes.json();
+            setData(staticJson);
+          } catch (e) {}
+        } finally {
+          setLoading(false);
+          setSyncing(false);
+        }
+      };
+
+      const showToast = (msg) => {
+        setToastMsg(msg);
+        setTimeout(() => setToastMsg(''), 3500);
+      };
+
+      useEffect(() => {
+        loadData(false);
       }, []);
+
+      const isLive = data.source === 'live-notion-api' || data.liveConfigured;
 
       // Filtered tasks for Department Section
       const deptFilteredTasks = useMemo(() => {
@@ -311,6 +285,13 @@
       return (
         <div className="min-h-screen flex flex-col bg-paper-white text-ink-black selection:bg-blush-peach selection:text-sienna-brown">
           
+          {/* TOAST NOTIFICATION */}
+          {toastMsg && (
+            <div className="fixed bottom-6 right-6 z-50 bg-ink-black text-paper-white text-xs px-4 py-3 rounded-pill shadow-artifact flex items-center space-x-2 animate-bounce">
+              <span>{toastMsg}</span>
+            </div>
+          )}
+
           {/* FLOATING HEADER NAVIGATION */}
           <header className="sticky top-0 z-30 bg-paper-white/90 backdrop-blur-md border-b border-mist-gray">
             <div className="max-w-[1200px] mx-auto px-6 h-16 flex items-center justify-between">
@@ -324,38 +305,61 @@
                 </span>
               </div>
 
-              {/* Navigation links */}
-              <nav className="flex items-center space-x-1 sm:space-x-2">
-                <a href="#overview" className="px-3 py-1.5 rounded-pill text-sm text-slate-gray hover:text-ink-black hover:bg-mist-gray transition-colors">
-                  전체 개요
-                </a>
-                <a href="#departments" className="px-3 py-1.5 rounded-pill text-sm text-slate-gray hover:text-ink-black hover:bg-mist-gray transition-colors">
-                  부서별 현황
-                </a>
-                <a href="#upper-tasks" className="px-3 py-1.5 rounded-pill text-sm text-slate-gray hover:text-ink-black hover:bg-mist-gray transition-colors">
-                  상위과제별 현황
-                </a>
-                
-                <span className="hidden md:inline-flex items-center px-3 py-1 rounded-pill bg-fog-white text-xs text-ash-gray border border-mist-gray ml-2">
-                  최신현황 연결과제 {data.totalTasks}건
-                </span>
-              </nav>
+              {/* Navigation & Live Controls */}
+              <div className="flex items-center space-x-2 sm:space-x-3">
+                <nav className="hidden md:flex items-center space-x-1">
+                  <a href="#overview" className="px-3 py-1.5 rounded-pill text-xs text-slate-gray hover:text-ink-black hover:bg-mist-gray transition-colors">
+                    전체 개요
+                  </a>
+                  <a href="#departments" className="px-3 py-1.5 rounded-pill text-xs text-slate-gray hover:text-ink-black hover:bg-mist-gray transition-colors">
+                    부서별 현황
+                  </a>
+                  <a href="#upper-tasks" className="px-3 py-1.5 rounded-pill text-xs text-slate-gray hover:text-ink-black hover:bg-mist-gray transition-colors">
+                    상위과제별 현황
+                  </a>
+                </nav>
+
+                {/* Connection Status Indicator */}
+                <button
+                  onClick={() => setShowTokenHelpModal(true)}
+                  className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-pill text-[11px] border transition-colors ${
+                    isLive 
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
+                      : 'bg-mist-gray text-slate-gray border-mist-gray hover:bg-gray-200'
+                  }`}
+                  title="클릭하여 노션 실시간 연동 상태 및 설정 가이드 확인"
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-emerald-500 animate-pulse' : 'bg-slate-gray'}`}></span>
+                  <span>{isLive ? '실시간 연동' : '스냅샷 모드'}</span>
+                </button>
+
+                {/* Real-time Refresh Button */}
+                <button
+                  onClick={() => loadData(true)}
+                  disabled={syncing}
+                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-pill bg-ink-black text-paper-white text-xs font-medium hover:bg-black transition-all active:scale-95 disabled:opacity-50"
+                >
+                  <IconRefresh spinning={syncing} />
+                  <span className="hidden sm:inline">{syncing ? '동기화 중...' : '새로고침'}</span>
+                </button>
+              </div>
             </div>
           </header>
 
           <main className="flex-1 max-w-[1200px] w-full mx-auto px-6 py-12 space-y-20">
             
-            {/* ============================================================ */}
-            {/* SECTION 1: OVERVIEW / HERO (전체 개요)                         */}
-            {/* ============================================================ */}
+            {/* SECTION 1: OVERVIEW / HERO */}
             <section id="overview" className="space-y-8 scroll-mt-24">
-              
-              {/* Editorial Header */}
               <div className="space-y-3">
                 <div className="inline-flex items-center space-x-2 text-xs uppercase tracking-wider text-ash-gray font-medium">
                   <span>경희대학교 · 학무부총장(서울) 생성과제 관리</span>
                   <span>·</span>
                   <span>2026 Monthly Progress Report</span>
+                  {isLive && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-semibold">
+                      LIVE
+                    </span>
+                  )}
                 </div>
                 <h1 className="headline-serif text-4xl sm:text-5xl md:text-6xl text-ink-black tracking-tight leading-[1.15]">
                   실행과제 진행현황 모니터링
@@ -368,7 +372,7 @@
               {/* Main Metric Cards Grid */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 
-                {/* 1. Big Average Progress Artifact Card */}
+                {/* 1. Average Progress */}
                 <div className="md:col-span-1 bg-paper-white rounded-card p-6 shadow-artifact border border-black/[0.04] flex flex-col justify-between">
                   <div>
                     <span className="text-xs uppercase tracking-wider text-ash-gray font-medium">전체 평균 진행률</span>
@@ -396,7 +400,7 @@
                   </div>
                 </div>
 
-                {/* 2. 양호 (70% 이상) Card - Clickable */}
+                {/* 2. 양호 Card */}
                 <div 
                   onClick={() => setStatusFilterModal('양호')}
                   className="bg-paper-white rounded-card p-6 shadow-artifact border border-black/[0.04] cursor-pointer hover:border-emerald-300 transition-all group flex flex-col justify-between"
@@ -410,7 +414,7 @@
                         <span className="headline-serif text-4xl text-ink-black group-hover:text-emerald-700 transition-colors">
                           {data.statusDistribution['양호']}
                         </span>
-                        <span className="text-xs text-slate-gray">과제 ({Math.round(data.statusDistribution['양호'] / data.totalTasks * 100)}%)</span>
+                        <span className="text-xs text-slate-gray">과제 ({data.totalTasks ? Math.round(data.statusDistribution['양호'] / data.totalTasks * 100) : 0}%)</span>
                       </div>
                     </div>
                     <div className="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600">
@@ -426,7 +430,7 @@
                   </div>
                 </div>
 
-                {/* 3. 주의 (50%~70%) Card - Clickable (Accent Peach Highlight) */}
+                {/* 3. 주의 Card (Blush Peach Accent) */}
                 <div 
                   onClick={() => setStatusFilterModal('주의')}
                   className="bg-blush-peach rounded-card p-6 shadow-subtle cursor-pointer hover:shadow-artifact transition-all group flex flex-col justify-between"
@@ -440,7 +444,7 @@
                         <span className="headline-serif text-4xl text-sienna-brown">
                           {data.statusDistribution['주의']}
                         </span>
-                        <span className="text-xs text-sienna-brown/80">과제 ({Math.round(data.statusDistribution['주의'] / data.totalTasks * 100)}%)</span>
+                        <span className="text-xs text-sienna-brown/80">과제 ({data.totalTasks ? Math.round(data.statusDistribution['주의'] / data.totalTasks * 100) : 0}%)</span>
                       </div>
                     </div>
                     <div className="w-8 h-8 rounded-full bg-white/50 flex items-center justify-center text-sienna-brown">
@@ -456,7 +460,7 @@
                   </div>
                 </div>
 
-                {/* 4. 미흡 (50% 미만) Card - Clickable */}
+                {/* 4. 미흡 Card */}
                 <div 
                   onClick={() => setStatusFilterModal('미흡')}
                   className="bg-paper-white rounded-card p-6 shadow-artifact border border-black/[0.04] cursor-pointer hover:border-rose-300 transition-all group flex flex-col justify-between"
@@ -470,7 +474,7 @@
                         <span className="headline-serif text-4xl text-ink-black group-hover:text-rose-700 transition-colors">
                           {data.statusDistribution['미흡']}
                         </span>
-                        <span className="text-xs text-slate-gray">과제 ({Math.round(data.statusDistribution['미흡'] / data.totalTasks * 100)}%)</span>
+                        <span className="text-xs text-slate-gray">과제 ({data.totalTasks ? Math.round(data.statusDistribution['미흡'] / data.totalTasks * 100) : 0}%)</span>
                       </div>
                     </div>
                     <div className="w-8 h-8 rounded-full bg-rose-50 flex items-center justify-center text-rose-600">
@@ -489,9 +493,7 @@
               </div>
             </section>
 
-            {/* ============================================================ */}
-            {/* SECTION 2: DEPARTMENT BREAKDOWN (보고부서별 현황)              */}
-            {/* ============================================================ */}
+            {/* SECTION 2: DEPARTMENT BREAKDOWN */}
             <section id="departments" className="space-y-6 pt-8 border-t border-mist-gray scroll-mt-24">
               
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -505,7 +507,7 @@
                   </p>
                 </div>
 
-                {/* View Mode Toggle Switch */}
+                {/* View Mode Toggle */}
                 <div className="inline-flex items-center p-1 rounded-pill bg-mist-gray border border-black/[0.04] self-start md:self-auto">
                   <button
                     onClick={() => setDeptViewMode('chart')}
@@ -530,7 +532,7 @@
                 </div>
               </div>
 
-              {/* Department Selector Pill Menu */}
+              {/* Department Pills */}
               <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
                 <button
                   onClick={() => setSelectedDept('전체')}
@@ -542,7 +544,7 @@
                 >
                   전체 부서 ({data.totalTasks})
                 </button>
-                {data.departments.map(dept => (
+                {(data.departments || []).map(dept => (
                   <button
                     key={dept.name}
                     onClick={() => setSelectedDept(dept.name)}
@@ -562,7 +564,7 @@
                 ))}
               </div>
 
-              {/* Quick Search bar */}
+              {/* Search */}
               <div className="relative max-w-md">
                 <input
                   type="text"
@@ -581,10 +583,9 @@
                 )}
               </div>
 
-              {/* View 1: Bar Chart + Detail Cards Mode */}
+              {/* Content View */}
               {deptViewMode === 'chart' ? (
                 <div className="space-y-6">
-                  {/* Horizontal Bar Chart Summary Card */}
                   <div className="bg-paper-white rounded-card p-6 shadow-artifact border border-black/[0.04]">
                     <div className="flex items-center justify-between mb-4">
                       <span className="text-xs uppercase tracking-wider text-ash-gray font-medium">
@@ -622,7 +623,6 @@
                             </div>
                           </div>
 
-                          {/* Horizontal Progress Bar */}
                           <div className="w-full bg-mist-gray h-2 rounded-pill overflow-hidden">
                             <div 
                               className={`h-full rounded-pill transition-all duration-700 ${
@@ -643,7 +643,7 @@
                     </div>
                   </div>
 
-                  {/* Detailed Task Cards List */}
+                  {/* Detail Cards Grid */}
                   <div className="space-y-3">
                     <div className="text-xs uppercase tracking-wider text-ash-gray font-medium px-1">
                       과제 상세 리스트 (클릭 시 전체 보고서 확인)
@@ -683,7 +683,6 @@
                   </div>
                 </div>
               ) : (
-                /* View 2: Visual Progress Cards Grid Mode */
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {deptFilteredTasks.map(task => (
                     <div
@@ -728,9 +727,7 @@
 
             </section>
 
-            {/* ============================================================ */}
-            {/* SECTION 3: UPPER TASK BREAKDOWN (상위과제별 현황)              */}
-            {/* ============================================================ */}
+            {/* SECTION 3: UPPER TASK BREAKDOWN */}
             <section id="upper-tasks" className="space-y-6 pt-8 border-t border-mist-gray scroll-mt-24">
               
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -744,7 +741,6 @@
                   </p>
                 </div>
 
-                {/* View Mode Switcher */}
                 <div className="inline-flex items-center p-1 rounded-pill bg-mist-gray border border-black/[0.04] self-start md:self-auto">
                   <button
                     onClick={() => setUpperTaskViewMode('chart')}
@@ -769,7 +765,7 @@
                 </div>
               </div>
 
-              {/* Upper Task Selector Pill Menu */}
+              {/* Upper Task Pills */}
               <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
                 <button
                   onClick={() => setSelectedUpperTask('전체')}
@@ -779,9 +775,9 @@
                       : 'bg-mist-gray text-slate-gray hover:text-ink-black hover:bg-gray-200'
                   }`}
                 >
-                  전체 상위과제 ({data.upperTasks.length})
+                  전체 상위과제 ({(data.upperTasks || []).length})
                 </button>
-                {data.upperTasks.map(u => (
+                {(data.upperTasks || []).map(u => (
                   <button
                     key={u.name}
                     onClick={() => setSelectedUpperTask(u.name)}
@@ -801,10 +797,9 @@
                 ))}
               </div>
 
-              {/* Upper Task Content (Chart or Grid) */}
+              {/* View Content */}
               {upperTaskViewMode === 'chart' ? (
                 <div className="space-y-6">
-                  {/* Summary Bar Chart Card */}
                   <div className="bg-paper-white rounded-card p-6 shadow-artifact border border-black/[0.04]">
                     <div className="flex items-center justify-between mb-4">
                       <span className="text-xs uppercase tracking-wider text-ash-gray font-medium">
@@ -862,7 +857,6 @@
                     </div>
                   </div>
 
-                  {/* Grid Cards for Upper Task */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {upperTaskFilteredTasks.map(task => (
                       <div
@@ -939,9 +933,59 @@
 
           </main>
 
-          {/* ============================================================ */}
-          {/* MODAL 1: STATUS FILTER MODAL (양호 / 주의 / 미흡 클릭 시)       */}
-          {/* ============================================================ */}
+          {/* TOKEN HELP MODAL */}
+          {showTokenHelpModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fadeIn">
+              <div 
+                className="bg-paper-white w-full max-w-xl rounded-card shadow-overlay max-h-[85vh] flex flex-col border border-mist-gray overflow-hidden"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="p-6 border-b border-mist-gray flex items-center justify-between bg-fog-white">
+                  <div>
+                    <h3 className="headline-serif text-2xl text-ink-black">
+                      노션 실시간 연동 설정 안내
+                    </h3>
+                    <p className="text-xs text-slate-gray mt-0.5">
+                      Notion API 키를 설정하면 노션 DB 수정 내용이 새로고침 시 실시간 반영됩니다.
+                    </p>
+                  </div>
+                  <button 
+                    onClick={() => setShowTokenHelpModal(false)}
+                    className="p-1 rounded-full hover:bg-mist-gray"
+                  >
+                    <IconClose />
+                  </button>
+                </div>
+
+                <div className="p-6 overflow-y-auto space-y-4 text-xs text-slate-gray leading-relaxed">
+                  <div className="p-3.5 rounded-card-sm bg-mist-gray/50 space-y-1">
+                    <span className="font-semibold text-ink-black block">현재 상태: {isLive ? '🟢 실시간 연동 활성화' : '⚪ 로컬 스냅샷 모드'}</span>
+                    <p>{isLive ? '노션 API와 실시간으로 통신하여 최신 데이터가 반영되고 있습니다.' : 'Notion MCP로 추출한 안정적인 스냅샷 데이터셋이 로드되어 있습니다.'}</p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h4 className="font-medium text-ink-black text-sm">실시간 연동 3단계 가이드</h4>
+                    <ol className="list-decimal pl-4 space-y-1.5">
+                      <li><a href="https://www.notion.so/profile/integrations" target="_blank" className="text-sienna-brown font-medium underline">노션 개발자 포털</a>에서 <strong>새 통합(Integration)</strong> 만들기</li>
+                      <li>노션의 <strong>‘04. 월간보고 DB’</strong> 우측 상단 <code>···</code> → <strong>연결</strong>에서 생성한 통합 추가</li>
+                      <li>프로젝트 내 <code>.env</code> 파일에 <code>NOTION_API_KEY=secret_...</code> 입력 후 서버 재실행</li>
+                    </ol>
+                  </div>
+                </div>
+
+                <div className="p-4 border-t border-mist-gray bg-fog-white flex justify-end">
+                  <button
+                    onClick={() => setShowTokenHelpModal(false)}
+                    className="px-5 py-2 rounded-pill bg-ink-black text-paper-white text-xs font-medium hover:bg-black transition-colors"
+                  >
+                    확인
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STATUS FILTER MODAL */}
           {statusFilterModal && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fadeIn">
               <div 
@@ -970,9 +1014,7 @@
                   {statusFilteredTasks.map(task => (
                     <div 
                       key={task.id}
-                      onClick={() => {
-                        setDetailModalTask(task);
-                      }}
+                      onClick={() => setDetailModalTask(task)}
                       className="pt-3 first:pt-0 cursor-pointer hover:bg-fog-white p-2.5 rounded-card-sm transition-colors"
                     >
                       <div className="flex items-center justify-between">
@@ -1007,16 +1049,13 @@
             </div>
           )}
 
-          {/* ============================================================ */}
-          {/* MODAL 2: FULL TASK DETAIL MODAL (과제 상세 보고서 팝업)         */}
-          {/* ============================================================ */}
+          {/* FULL TASK DETAIL MODAL */}
           {detailModalTask && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fadeIn">
               <div 
                 className="bg-paper-white w-full max-w-3xl rounded-card shadow-overlay max-h-[90vh] flex flex-col border border-mist-gray overflow-hidden"
                 onClick={(e) => e.stopPropagation()}
               >
-                {/* Modal Header */}
                 <div className="p-6 border-b border-mist-gray flex items-start justify-between bg-fog-white">
                   <div className="space-y-1 pr-6">
                     <div className="flex items-center space-x-2 text-xs">
@@ -1038,10 +1077,8 @@
                   </button>
                 </div>
 
-                {/* Modal Body */}
                 <div className="p-6 overflow-y-auto space-y-6">
                   
-                  {/* Status & Progress Stat Bar */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div className="bg-mist-gray/60 p-3.5 rounded-card-sm">
                       <span className="text-[11px] text-ash-gray block">진행률</span>
@@ -1069,7 +1106,6 @@
                     </div>
                   </div>
 
-                  {/* Upper Task & Parent Org Meta */}
                   <div className="p-4 rounded-card-sm bg-fog-white border border-mist-gray space-y-1.5 text-xs">
                     <div className="flex">
                       <span className="w-20 text-ash-gray flex-shrink-0">상위과제:</span>
@@ -1087,7 +1123,6 @@
                     )}
                   </div>
 
-                  {/* Summary */}
                   {detailModalTask.summary && (
                     <div className="space-y-1.5">
                       <h4 className="text-xs uppercase tracking-wider text-ash-gray font-medium">핵심요약</h4>
@@ -1097,7 +1132,6 @@
                     </div>
                   )}
 
-                  {/* Major Achievements */}
                   {detailModalTask.achievements && (
                     <div className="space-y-1.5">
                       <h4 className="text-xs uppercase tracking-wider text-ash-gray font-medium">주요실적</h4>
@@ -1107,7 +1141,6 @@
                     </div>
                   )}
 
-                  {/* Future Plans */}
                   {detailModalTask.futurePlans && (
                     <div className="space-y-1.5">
                       <h4 className="text-xs uppercase tracking-wider text-ash-gray font-medium">향후계획</h4>
@@ -1117,7 +1150,6 @@
                     </div>
                   )}
 
-                  {/* Risks or Support Requests if any */}
                   {(detailModalTask.risks || detailModalTask.supportRequests) && (
                     <div className="p-4 rounded-card-sm bg-blush-peach/40 border border-sienna-brown/20 space-y-2">
                       <span className="text-xs font-semibold text-sienna-brown block">문제 / 위험요인 및 지원요청</span>
@@ -1145,7 +1177,6 @@
 
                 </div>
 
-                {/* Modal Footer */}
                 <div className="p-4 border-t border-mist-gray bg-fog-white flex justify-between items-center">
                   <span className="text-xs text-ash-gray">
                     보고키: {detailModalTask.reportKey}
@@ -1161,15 +1192,15 @@
             </div>
           )}
 
-          {/* EDITORIAL FOOTER */}
+          {/* FOOTER */}
           <footer className="mt-20 border-t border-mist-gray py-12 bg-fog-white">
             <div className="max-w-[1200px] mx-auto px-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 text-xs text-slate-gray">
               <div>
                 <p className="font-medium text-ink-black">04. 월간보고 현황 모니터링 시스템</p>
-                <p className="text-ash-gray mt-1">Notion MCP 연동 데이터 기반 · Steep 디자인 시스템 가이드라인 적용</p>
+                <p className="text-ash-gray mt-1">Notion Live API & MCP 데이터 기반 · Steep 디자인 시스템 적용</p>
               </div>
               <div className="flex items-center space-x-4">
-                <span>데이터 최종 갱신: {new Date(data.lastUpdated).toLocaleDateString('ko-KR')}</span>
+                <span>최종 동기화: {new Date(data.lastUpdated).toLocaleDateString('ko-KR')}</span>
                 <span>·</span>
                 <span>총 과제: {data.totalTasks}건</span>
               </div>

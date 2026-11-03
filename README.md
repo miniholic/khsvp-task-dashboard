@@ -5,11 +5,29 @@
 
 ---
 
+## ⚡ 실시간 노션 연동 (Live Notion API) 지원
+
+대시보드는 **Notion REST API**와 직접 연동되어, 노션에서 내용을 수정한 후 **[새로고침]** 버튼을 누르거나 페이지를 새로고침하면 **즉시 최신 상태가 반영**됩니다.
+
+### 실시간 연동 3단계 설정 방법:
+1. **노션 API 키 발급**: [노션 개발자 포털(Notion Integrations)](https://www.notion.so/profile/integrations)에서 **새 통합(Integration)** 만들기 클릭 후 발급받은 '내부 통합 시크릿(`secret_...` 또는 `ntn_...`)'을 복사합니다.
+2. **노션 DB에 통합 연결**: 노션의 **'04. 월간보고 DB'** 페이지 우측 상단 `···` → **연결(Connect to)** 메뉴에서 생성한 통합을 선택하여 추가합니다.
+3. **토큰 등록**: 프로젝트 루트의 `.env` 파일에 발급받은 키를 입력합니다:
+   ```env
+   NOTION_API_KEY=secret_your_notion_integration_token_here
+   ```
+4. **대시보드 실행**: `./run.sh` 또는 `node server.mjs` 실행 시 자동으로 **실시간 연동 모드(Live Mode)**로 작동합니다.
+
+> 💡 **참고**: API 키를 설정하지 않은 경우에도 Notion MCP를 통해 추출된 안정적인 최신 스냅샷 데이터(`dashboard-data.json`)로 자동 폴백(Fallback)되어 항상 안전하게 동작합니다.
+
+---
+
 ## 🌟 주요 기능 및 화면 구성
 
-1. **상단 고정 플로팅 네비게이션**
+1. **상단 플로팅 네비게이션 & 실시간 동기화 바**
    - 전체 개요 / 보고부서별 현황 / 상위과제별 현황 앵커 바로가기
-   - 최신현황 연결과제 총 건수 실시간 표시
+   - **실시간 연동 상태 인디케이터**: 클릭 시 토큰 연동 가이드 모달 팝업
+   - **[🔄 새로고침] 버튼**: 클릭 시 노션 API를 즉각 호출하여 최신 데이터로 동기화
 
 2. **섹션 1: 전체 개요 (Hero Overview)**
    - **전체 평균 진행률 대형 메트릭 카드**: 전체 32개 과제의 평균 진행률(51.4%) 및 직관적인 프로그레스 게이지
@@ -51,7 +69,7 @@
 
 ## 🚀 로컬 실행 방법
 
-별도의 복잡한 패키지 설치 없이 즉시 실행할 수 있습니다:
+별도의 복잡한 외부 의존성 없이 즉시 실행할 수 있습니다:
 
 ### 방법 1. 원클릭 실행 스크립트 (가장 간편)
 ```bash
@@ -64,29 +82,16 @@
 node server.mjs
 ```
 
-### 방법 3. Vite 개발 서버 실행 (선택 사항)
-```bash
-npm install
-npm run dev
-```
-
 ---
 
 ## 🚢 배포 가이드 (Deployment Guide)
 
-이 프로젝트는 정적 호스팅 및 컨테이너 환경 모두에 즉시 배포할 수 있도록 사전 구성되어 있습니다:
-
-### 1. Vercel 배포 (권장)
-- 본 저장소를 GitHub에 푸시한 후 [Vercel](https://vercel.com)에서 **Import Project**를 선택합니다.
-- `vercel.json`이 이미 설정되어 있어 별도 설정 없이 바로 **Deploy** 버튼만 누르면 배포 완료됩니다.
-- 또는 Vercel CLI 사용:
-  ```bash
-  npx vercel
-  ```
+### 1. Vercel 배포 (실시간 API 완벽 지원)
+- GitHub 저장소 연결 후 배포 시 `api/data.js`가 자동으로 Serverless Function으로 구동됩니다.
+- Vercel Project Settings > **Environment Variables**에 `NOTION_API_KEY`를 등록하면 배포된 사이트에서도 노션 DB가 실시간으로 반영됩니다!
 
 ### 2. Netlify 배포
 - `netlify.toml`이 프로젝트 루트에 준비되어 있습니다.
-- [Netlify](https://www.netlify.com)에서 저장소를 연결하거나, 프로젝트 폴더를 Netlify 드롭존에 업로드하면 즉시 배포됩니다.
 
 ### 3. Docker 배포
 - Docker 및 Docker Compose 환경에서 바로 실행 가능합니다:
@@ -94,36 +99,31 @@ npm run dev
   docker compose up -d
   ```
 
-### 4. GitHub Pages 배포
-- GitHub Repository의 Settings > Pages에서 Source를 `Deploy from a branch` (main / root)로 지정하면 바로 호스팅됩니다.
-
 ---
 
 ## 📁 파일 및 디렉토리 구조
 
 ```text
 meeting_dashboard/
-├── index.html               # 단일 실행 가능한 프로덕션 SPA 대시보드
-├── server.mjs               # Node.js 내장 경량 웹 서버 (zero-dependency)
+├── .env                     # 노션 API 토큰 설정 파일
+├── .env.example             # 환경변수 예시 템플릿
+├── index.html               # 실시간 연동 및 동기화 버튼이 탑재된 SPA 대시보드
+├── server.mjs               # Notion Live API 호출 및 캐싱 기능이 내장된 서버
+├── api/
+│   └── data.js              # Vercel Serverless Function (실시간 연동용)
+├── server/
+│   └── notion.mjs           # 노션 REST API 쿼리 및 데이터 정제 모듈
 ├── run.sh                   # 원클릭 실행 스크립트
-├── package.json             # 프로젝트 메타데이터 및 빌드/실행 스크립트
-├── vite.config.js           # Vite 빌드 설정
-├── tailwind.config.js       # Steep 디자인 토큰이 정의된 Tailwind 설정
+├── package.json             # 프로젝트 메타데이터 및 빌드 스크립트
 ├── vercel.json              # Vercel 원클릭 배포 설정
 ├── netlify.toml             # Netlify 원클릭 배포 설정
 ├── Dockerfile               # Docker 컨테이너 정의
-├── docker-compose.yml       # Docker Compose 실행 설정
+├── docker-compose.yml       # Docker Compose 설정
 ├── DESIGN.md                # Steep 스타일 레퍼런스 가이드
 ├── public/
 │   └── data/
-│       └── dashboard-data.json # Notion DB에서 정제 추출된 실제 데이터셋
-├── src/
-│   ├── App.jsx              # 모듈형 React 대시보드 메인 컴포넌트
-│   ├── main.jsx             # React 엔트리포인트
-│   ├── index.css            # 스타일 및 폰트 정의
-│   └── data/
-│       └── dashboard-data.json
+│       └── dashboard-data.json # 오프라인/폴백용 최신 데이터셋
 └── scripts/
-    ├── build-data.mjs       # 노션 DB 쿼리 결과 정제 및 통계 계산 스크립트
-    └── sync-notion.mjs      # 데이터 갱신 스크립트
+    ├── build-data.mjs       # 노션 DB 쿼리 결과 정제 스크립트
+    └── sync-notion.mjs      # 동기화 스크립트
 ```
