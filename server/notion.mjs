@@ -2,12 +2,17 @@
 // Uses native Node fetch without external dependencies
 
 export const DB_IDS = {
+  // Verified Notion Database IDs (from Notion Database URLs)
   monthlyReports: process.env.NOTION_MONTHLY_REPORT_DB_ID || '3fc72503-127e-800d-90b3-d87b0efbc8a5',
+  upperTasks: process.env.NOTION_UPPER_TASKS_DB_ID || '3fc72503-127e-8006-8754-c87b6dc0290d',
+  tasks: process.env.NOTION_TASKS_DB_ID || '3fc72503-127e-80d0-a379-eba959ba6c0e',
+  departments: process.env.NOTION_DEPT_DB_ID || '3fc72503-127e-8014-9419-c8485a340b3b',
+
+  // Alternate collection IDs fallback
   monthlyReportsAlt: '3fc72503-127e-8099-a27b-000b811ca8df',
-  tasks: process.env.NOTION_TASKS_DB_ID || '3fc72503-127e-807c-a90c-000b5b9d78ef',
-  tasksAlt: '3fc72503-127e-80d0-a379-eba959ba6c0e',
-  departments: process.env.NOTION_DEPT_DB_ID || '3fc72503-127e-8092-bb6e-000bb354e0cd',
-  upperTasks: process.env.NOTION_UPPER_TASKS_DB_ID || '3fc72503-127e-8004-9b6c-000b65ddc754',
+  upperTasksAlt: '3fc72503-127e-8004-9b6c-000b65ddc754',
+  tasksAlt: '3fc72503-127e-807c-a90c-000b5b9d78ef',
+  departmentsAlt: '3fc72503-127e-8092-bb6e-000bb354e0cd',
 };
 
 // Helper: Extract plain text from Notion property
@@ -48,7 +53,6 @@ export async function queryNotionDatabase(apiKey, databaseId, filter = null, alt
     let results = [];
     let hasMore = true;
     let startCursor = undefined;
-    let success = false;
 
     try {
       while (hasMore) {
@@ -79,12 +83,11 @@ export async function queryNotionDatabase(apiKey, databaseId, filter = null, alt
         hasMore = data.has_more;
         startCursor = data.next_cursor;
       }
-      success = true;
       return results;
     } catch (err) {
       lastError = err;
-      // If 404, try alternate ID if available
       if (err.message.includes('404') && tryIds.indexOf(idToTry) < tryIds.length - 1) {
+        console.log(`⚠️ ID ${idToTry} returned 404, attempting alternate ID ${altId}...`);
         continue;
       }
     }
@@ -107,8 +110,8 @@ export async function fetchLiveDashboardData(apiKey) {
 
   const [monthlyPages, deptPages, upperTaskPages, taskPages] = await Promise.all([
     queryNotionDatabase(apiKey, DB_IDS.monthlyReports, monthlyFilter, DB_IDS.monthlyReportsAlt),
-    queryNotionDatabase(apiKey, DB_IDS.departments),
-    queryNotionDatabase(apiKey, DB_IDS.upperTasks),
+    queryNotionDatabase(apiKey, DB_IDS.departments, null, DB_IDS.departmentsAlt),
+    queryNotionDatabase(apiKey, DB_IDS.upperTasks, null, DB_IDS.upperTasksAlt),
     queryNotionDatabase(apiKey, DB_IDS.tasks, null, DB_IDS.tasksAlt),
   ]);
 
