@@ -4,3 +4,6 @@ dist
 *.log
 .env
 .env.local
+._*
+.Spotlight-V100
+.Trashes

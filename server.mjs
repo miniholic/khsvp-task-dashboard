@@ -29,7 +29,7 @@ function loadEnv() {
 
 loadEnv();
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3030;
 const NOTION_API_KEY = process.env.NOTION_API_KEY || process.env.NOTION_TOKEN;
 
 const MIME_TYPES = {
