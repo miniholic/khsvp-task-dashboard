@@ -5,6 +5,7 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/data/(.*)", "destination": "/public/data/$1" },
-    { "source": "/((?!api/|data/).*)", "destination": "/index.html" }
+    { "source": "/khu-logo.png", "destination": "/public/khu-logo.png" },
+    { "source": "/((?!api/|data/|khu-logo\\.png).*)", "destination": "/index.html" }
   ]
 }

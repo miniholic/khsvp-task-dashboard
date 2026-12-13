@@ -3,18 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>학무부총장(서울) 생성과제 관리 — 실행과제 진행현황 모니터링</title>
-  
+  <title>학무부총장(서울) 생성과제 관리 — 부서별 연간 업무추진 현황 모니터링</title>
+  <link rel="icon" type="image/png" href="/khu-logo.png" />
+
   <!-- Pretendard Korean Font (High Performance CDN) -->
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  
+
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
-  
+
   <!-- React 18 & ReactDOM -->
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  
+
   <!-- Babel Standalone -->
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
@@ -23,32 +24,39 @@
       theme: {
         extend: {
           colors: {
-            'notion-blue': '#0075de',
-            'paper-warmth': '#f6f5f4',
-            'pure-white': '#ffffff',
-            'ink-black': '#000000',
-            'charcoal': '#111111',
-            'stone': '#757575',
-            'graphite': '#615d59',
-            'slate': '#696969',
-            'sky-tint': '#e6f3fe',
-            'marigold': '#ffb110',
-            'coral': '#f64932',
-            'blush-peach': '#f6d5b8',
-            'midnight': '#02093a',
+            /* Kyung Hee University Official Color System (전용색상.ai) */
+            'khu-red': '#A40F16',          /* PANTONE 201 C — R164 G15 B22 */
+            'khu-red-bar': '#AD1D19',      /* Crest Bar Accent — R173 G29 B25 */
+            'khu-red-soft': '#FDF2F2',
+            'khu-blue': '#0D326F',         /* PANTONE 295 C — R13 G50 B111 */
+            'khu-blue-bright': '#1B4994',
+            'khu-blue-soft': '#EEF3FA',
+            'khu-gold': '#C0A353',         /* PANTONE 872 C — R192 G163 B83 */
+            'khu-gold-dark': '#8C6F24',
+            'khu-gold-soft': '#FBF7EC',
+            'khu-gray': '#717171',         /* PANTONE Cool Gray 11C — R113 G113 B113 */
+            'khu-silver': '#B5B5B5',       /* PANTONE 877 C — R181 G181 B181 */
+
+            /* Luminous Light Surfaces */
+            'canvas': '#F7F8FA',
+            'surface': '#FFFFFF',
+            'surface-subtle': '#F2F4F8',
+            'ink': '#141923',
+            'ink-soft': '#3E4654',
           },
           fontFamily: {
             sans: ['"Pretendard Variable"', 'Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'sans-serif'],
           },
           borderRadius: {
-            'card': '12px',
-            'btn': '8px',
+            'card': '14px',
+            'btn': '9px',
             'pill': '9999px',
           },
           boxShadow: {
-            'card': '0 0 0 1px rgba(0, 0, 0, 0.08)',
-            'nav': '0px 0.7px 1.46px 0px rgba(0,0,0,0.02), 0px 3px 9px 0px rgba(0,0,0,0.03)',
-            'overlay': '0 0 0 1px rgba(0,0,0,0.08), 0 16px 48px rgba(0,0,0,0.12)',
+            'card': '0 1px 2px rgba(13, 50, 111, 0.04), 0 6px 20px rgba(13, 50, 111, 0.04)',
+            'card-hover': '0 10px 30px rgba(13, 50, 111, 0.11), 0 2px 8px rgba(164, 15, 22, 0.05)',
+            'nav': '0 2px 14px rgba(13, 50, 111, 0.06)',
+            'overlay': '0 24px 70px rgba(13, 50, 111, 0.24), 0 6px 20px rgba(0, 0, 0, 0.10)',
           }
         }
       }
@@ -56,34 +64,326 @@
   </script>
 
   <style>
+    :root {
+      --khu-red: #A40F16;
+      --khu-red-bar: #AD1D19;
+      --khu-blue: #0D326F;
+      --khu-gold: #C0A353;
+      --khu-gray: #717171;
+      --khu-silver: #B5B5B5;
+    }
+
     body {
-      background-color: #f6f5f4;
-      color: #000000;
+      background-color: #F7F8FA;
+      background-image:
+        radial-gradient(ellipse 80% 45% at 12% -5%, rgba(13, 50, 111, 0.06), transparent 60%),
+        radial-gradient(ellipse 65% 40% at 92% 0%, rgba(192, 163, 83, 0.09), transparent 58%),
+        radial-gradient(ellipse 50% 35% at 75% 18%, rgba(164, 15, 22, 0.035), transparent 60%);
+      background-attachment: fixed;
+      color: #141923;
       font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
       scroll-behavior: smooth;
+      overflow-x: hidden;
     }
+
+    /* Custom Scrollbar */
     ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+      width: 7px;
+      height: 7px;
     }
     ::-webkit-scrollbar-track {
-      background: #f6f5f4;
+      background: #F2F4F8;
     }
     ::-webkit-scrollbar-thumb {
-      background: #d4d4d4;
+      background: #B5B5B5;
       border-radius: 9999px;
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: #a3a3a3;
+      background: #717171;
+    }
+    .scrollbar-none::-webkit-scrollbar {
+      display: none;
+    }
+    .scrollbar-none {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* ============================================================ */
+    /* DYNAMIC PRESENTATION MOTION GRAPHICS                          */
+    /* ============================================================ */
+
+    /* 1. Top Signature Ribbon Sweep */
+    @keyframes ribbonReveal {
+      0% { transform: scaleX(0); opacity: 0.4; }
+      100% { transform: scaleX(1); opacity: 1; }
+    }
+    .animate-ribbon {
+      transform-origin: left center;
+      animation: ribbonReveal 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 2. Hero Kinetic Text Reveal */
+    @keyframes textRevealUp {
+      0% {
+        opacity: 0;
+        transform: translateY(28px) scale(0.98);
+        filter: blur(4px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        filter: blur(0);
+      }
+    }
+    .animate-text-reveal {
+      opacity: 0;
+      animation: textRevealUp 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 3. Dynamic Badge Spring Pop */
+    @keyframes badgeSpringPop {
+      0% {
+        opacity: 0;
+        transform: translateY(18px) scale(0.76) rotate(-3deg);
+      }
+      65% {
+        opacity: 1;
+        transform: translateY(-3px) scale(1.06) rotate(0.8deg);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1) rotate(0deg);
+      }
+    }
+    .animate-badge-pop {
+      opacity: 0;
+      animation: badgeSpringPop 0.78s cubic-bezier(0.22, 1.28, 0.36, 1) forwards;
+    }
+
+    /* 4. Staggered Card Slide-In (Presentation Deck Style) */
+    @keyframes deckCardIn {
+      0% {
+        opacity: 0;
+        transform: translateY(26px) scale(0.96);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .animate-deck-card {
+      opacity: 0;
+      animation: deckCardIn 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 5. Chart Row Entrance */
+    @keyframes chartRowSlide {
+      0% {
+        opacity: 0;
+        transform: translateX(-18px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+    .animate-chart-row {
+      opacity: 0;
+      animation: chartRowSlide 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 6. Progress Bar Elastic Grow + Specular Sheen */
+    @keyframes barGrowX {
+      0% {
+        transform: scaleX(0);
+      }
+      100% {
+        transform: scaleX(1);
+      }
+    }
+    .bar-fill-motion {
+      transform-origin: left center;
+      animation: barGrowX 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      position: relative;
+      overflow: hidden;
+    }
+    @keyframes barShimmer {
+      0% { transform: translateX(-120%) skewX(-24deg); }
+      100% { transform: translateX(260%) skewX(-24deg); }
+    }
+    .bar-fill-motion::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+      animation: barShimmer 3.5s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    /* 7. Crest Logo Entrance & Subtle Hover */
+    @keyframes crestEntrance {
+      0% {
+        opacity: 0;
+        transform: scale(0.7) rotate(-18deg);
+      }
+      70% {
+        opacity: 1;
+        transform: scale(1.06) rotate(3deg);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) rotate(0deg);
+      }
+    }
+    .animate-crest {
+      animation: crestEntrance 0.8s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+    }
+
+    /* 8. Toast Slide-In */
+    @keyframes toastSlideUp {
+      0% { opacity: 0; transform: translateY(20px) scale(0.95); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-toast {
+      animation: toastSlideUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 9. 3D CARD FLIP MODAL SYSTEM */
+    .modal-backdrop-enter {
+      animation: backdropFadeIn 0.28s ease-out forwards;
+    }
+    .modal-backdrop-exit {
+      animation: backdropFadeOut 0.24s ease-in forwards;
+    }
+    @keyframes backdropFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes backdropFadeOut {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
+
+    .flip-stage {
+      perspective: 1650px;
+      perspective-origin: 50% 45%;
+    }
+
+    @keyframes cardFlipEnter {
+      0% {
+        opacity: 0;
+        transform: rotateY(-88deg) rotateX(7deg) scale(0.84) translateY(24px);
+      }
+      58% {
+        opacity: 1;
+        transform: rotateY(7deg) rotateX(-1.5deg) scale(1.015) translateY(-3px);
+      }
+      82% {
+        transform: rotateY(-2deg) rotateX(0.4deg) scale(0.998) translateY(0);
+      }
+      100% {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    @keyframes cardFlipExit {
+      0% {
+        opacity: 1;
+        transform: rotateY(0deg) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: rotateY(78deg) rotateX(-5deg) scale(0.86) translateY(16px);
+      }
+    }
+
+    .flip-card-enter {
+      transform-style: preserve-3d;
+      backface-visibility: hidden;
+      will-change: transform, opacity;
+      animation: cardFlipEnter 0.66s cubic-bezier(0.22, 1.08, 0.36, 1) forwards;
+      position: relative;
+    }
+
+    .flip-card-exit {
+      transform-style: preserve-3d;
+      backface-visibility: hidden;
+      will-change: transform, opacity;
+      animation: cardFlipExit 0.26s cubic-bezier(0.55, 0.06, 0.68, 0.19) forwards;
+      position: relative;
+    }
+
+    /* Specular light gloss passing across the flipping modal card */
+    @keyframes flipGlossSweep {
+      0% { opacity: 0; transform: translateX(-140%) skewX(-20deg); }
+      35% { opacity: 0.55; }
+      100% { opacity: 0; transform: translateX(180%) skewX(-20deg); }
+    }
+    .flip-card-enter::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 55%;
+      background: linear-gradient(90deg, transparent, rgba(192, 163, 83, 0.22), rgba(255, 255, 255, 0.45), transparent);
+      pointer-events: none;
+      z-index: 20;
+      animation: flipGlossSweep 0.78s ease-out forwards;
+    }
+
+    /* Staggered content inside flipped modal */
+    @keyframes modalItemIn {
+      0% { opacity: 0; transform: translateY(12px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .animate-modal-item {
+      opacity: 0;
+      animation: modalItemIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Section Scroll Reveal */
+    .reveal-section {
+      transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .reveal-hidden {
+      opacity: 0;
+      transform: translateY(28px);
+    }
+    .reveal-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Interactive Card Lift */
+    .interactive-card {
+      transition: transform 0.32s cubic-bezier(0.22, 1.2, 0.36, 1), box-shadow 0.32s ease, border-color 0.25s ease, background-color 0.25s ease;
+    }
+    .interactive-card:hover {
+      transform: translateY(-4px);
+    }
+
+    /* Respect reduced motion preferences */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+      .animate-text-reveal, .animate-badge-pop, .animate-deck-card, .animate-chart-row, .animate-modal-item {
+        opacity: 1 !important;
+        transform: none !important;
+      }
     }
   </style>
 </head>
-<body class="bg-paper-warmth text-ink-black antialiased selection:bg-sky-tint selection:text-notion-blue">
+<body class="bg-canvas text-ink antialiased selection:bg-khu-blue-soft selection:text-khu-blue">
   <div id="root"></div>
 
   <script type="text/babel">
-    const { useState, useEffect, useMemo } = React;
+    const { useState, useEffect, useMemo, useRef, useCallback } = React;
 
     // --- ORDER DEFINITION FOR DEPARTMENTS ---
     const DEPT_ORDER = [
@@ -98,9 +398,140 @@
       '교수학습개발원'
     ];
 
+    // --- DYNAMIC COUNT-UP NUMBER HOOK & COMPONENT ---
+    const AnimatedNumber = ({ value = 0, decimals = 0, suffix = '', duration = 950, delay = 0 }) => {
+      const [displayVal, setDisplayVal] = useState(0);
+      const prevValueRef = useRef(0);
+
+      useEffect(() => {
+        const target = Number(value) || 0;
+        const startVal = prevValueRef.current;
+        let frameId = null;
+        let timerId = null;
+
+        const runAnimation = () => {
+          const startTime = performance.now();
+          const step = (now) => {
+            const elapsed = now - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            // Exponential ease-out for crisp presentation feel
+            const eased = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
+            const current = startVal + (target - startVal) * eased;
+            setDisplayVal(current);
+            if (progress < 1) {
+              frameId = requestAnimationFrame(step);
+            } else {
+              prevValueRef.current = target;
+            }
+          };
+          frameId = requestAnimationFrame(step);
+        };
+
+        if (delay > 0) {
+          timerId = setTimeout(runAnimation, delay);
+        } else {
+          runAnimation();
+        }
+
+        return () => {
+          if (timerId) clearTimeout(timerId);
+          if (frameId) cancelAnimationFrame(frameId);
+        };
+      }, [value, duration, delay]);
+
+      const formatted = decimals > 0
+        ? displayVal.toFixed(decimals)
+        : Math.round(displayVal).toString();
+
+      return <>{formatted}{suffix}</>;
+    };
+
+    // --- SCROLL REVEAL HOOK ---
+    const useScrollReveal = (threshold = 0.06) => {
+      const ref = useRef(null);
+      const [visible, setVisible] = useState(false);
+
+      useEffect(() => {
+        const node = ref.current;
+        if (!node) return;
+
+        if (!('IntersectionObserver' in window)) {
+          setVisible(true);
+          return;
+        }
+
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                setVisible(true);
+                observer.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold, rootMargin: '0px 0px -30px 0px' }
+        );
+
+        observer.observe(node);
+        // Safety fallback so section never stays hidden
+        const fallback = setTimeout(() => setVisible(true), 1200);
+        return () => {
+          observer.disconnect();
+          clearTimeout(fallback);
+        };
+      }, [threshold]);
+
+      return [ref, visible];
+    };
+
+    // --- 3D CARD FLIP MODAL SHELL ---
+    const FlipModal = ({ isOpen, onClose, maxWidthClass = 'max-w-2xl', zIndexClass = 'z-50', children }) => {
+      const [closing, setClosing] = useState(false);
+
+      const handleRequestClose = useCallback(() => {
+        if (closing) return;
+        setClosing(true);
+        setTimeout(() => {
+          setClosing(false);
+          onClose();
+        }, 250);
+      }, [closing, onClose]);
+
+      useEffect(() => {
+        if (!isOpen) return;
+        const onKeyDown = (e) => {
+          if (e.key === 'Escape') handleRequestClose();
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+      }, [isOpen, handleRequestClose]);
+
+      if (!isOpen) return null;
+
+      return (
+        <div
+          className={`fixed inset-0 ${zIndexClass} flex items-center justify-center p-4 bg-[#0D326F]/35 backdrop-blur-md flip-stage ${
+            closing ? 'modal-backdrop-exit' : 'modal-backdrop-enter'
+          }`}
+          onClick={handleRequestClose}
+        >
+          <div
+            className={`bg-surface w-full ${maxWidthClass} rounded-card shadow-overlay max-h-[88vh] flex flex-col border border-khu-blue/15 overflow-hidden ${
+              closing ? 'flip-card-exit' : 'flip-card-enter'
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Signature KHU Top Accent Bar on Modal */}
+            <div className="h-1 w-full bg-gradient-to-r from-khu-red via-khu-gold to-khu-blue flex-shrink-0"></div>
+            {typeof children === 'function' ? children(handleRequestClose) : children}
+          </div>
+        </div>
+      );
+    };
+
     // --- ICONS ---
     const IconClose = () => (
-      <svg className="w-5 h-5 text-stone hover:text-ink-black transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg className="w-5 h-5 text-khu-gray hover:text-khu-red transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
       </svg>
     );
@@ -123,32 +554,53 @@
       </svg>
     );
 
-    // --- CIRCULAR PROGRESS RING ---
-    const ProgressRing = ({ progress = 0, size = 52, strokeWidth = 4.5 }) => {
+    const IconSearch = () => (
+      <svg className="w-4 h-4 text-khu-silver" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
+      </svg>
+    );
+
+    // --- ANIMATED CIRCULAR PROGRESS RING (KHU PALETTE) ---
+    const ProgressRing = ({ progress = 0, size = 56, strokeWidth = 5, delay = 0 }) => {
+      const [animatedProgress, setAnimatedProgress] = useState(0);
+
+      useEffect(() => {
+        const timer = setTimeout(() => {
+          setAnimatedProgress(Math.min(Math.max(progress, 0), 100));
+        }, 80 + delay);
+        return () => clearTimeout(timer);
+      }, [progress, delay]);
+
       const radius = (size - strokeWidth) / 2;
       const circumference = radius * 2 * Math.PI;
-      const strokeDashoffset = circumference - (Math.min(Math.max(progress, 0), 100) / 100) * circumference;
+      const strokeDashoffset = circumference - (animatedProgress / 100) * circumference;
 
-      let strokeColor = '#0075de';
-      if (progress >= 70) strokeColor = '#10b981'; // Green
-      else if (progress >= 50) strokeColor = '#ffb110'; // Marigold
-      else strokeColor = '#f64932'; // Coral
+      // Kyung Hee Official Color Mapping:
+      // 양호(70%+): Kyung Hee Blue (#0D326F)
+      // 주의(50~70%): Kyung Hee Gold (#C0A353)
+      // 미흡(<50%): Kyung Hee Red (#A40F16)
+      let strokeColor = '#0D326F';
+      if (progress >= 70) strokeColor = '#0D326F';
+      else if (progress >= 50) strokeColor = '#C0A353';
+      else strokeColor = '#A40F16';
 
       return (
         <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
           <svg className="transform -rotate-90" width={size} height={size}>
             <circle
-              className="text-black/[0.06]"
+              stroke="rgba(181, 181, 181, 0.28)"
               strokeWidth={strokeWidth}
-              stroke="currentColor"
               fill="transparent"
               r={radius}
               cx={size / 2}
               cy={size / 2}
             />
             <circle
-              style={{ strokeDashoffset, strokeDasharray: circumference }}
-              className="transition-all duration-700 ease-out"
+              style={{
+                strokeDashoffset,
+                strokeDasharray: circumference,
+                transition: 'stroke-dashoffset 1s cubic-bezier(0.16, 1, 0.3, 1)'
+              }}
               strokeWidth={strokeWidth}
               stroke={strokeColor}
               strokeLinecap="round"
@@ -158,37 +610,44 @@
               cy={size / 2}
             />
           </svg>
-          <span className="absolute font-sans text-xs font-semibold text-black">
-            {progress}%
+          <span className="absolute font-sans text-xs font-bold text-ink">
+            <AnimatedNumber value={progress} suffix="%" duration={900} delay={delay} />
           </span>
         </div>
       );
     };
 
-    // --- NOTION STATUS BADGE ---
+    // --- KHU STATUS BADGE ---
     const StatusBadge = ({ tier }) => {
       if (tier === '양호') {
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-600/15">
-            <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-emerald-500"></span>
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-[11px] font-semibold bg-khu-blue-soft text-khu-blue border border-khu-blue/20">
+            <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-khu-blue"></span>
             양호 (70%+)
           </span>
         );
       }
       if (tier === '주의') {
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-[11px] font-medium bg-amber-50 text-amber-900 border border-amber-500/20">
-            <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-amber-500"></span>
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-[11px] font-semibold bg-khu-gold-soft text-khu-gold-dark border border-khu-gold/40">
+            <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-khu-gold"></span>
             주의 (50~70%)
           </span>
         );
       }
       return (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-[11px] font-medium bg-rose-50 text-rose-800 border border-rose-500/20">
-          <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-rose-500"></span>
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-[11px] font-semibold bg-khu-red-soft text-khu-red border border-khu-red/25">
+          <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-khu-red"></span>
           미흡 (&lt;50%)
         </span>
       );
+    };
+
+    // --- HELPER: PROGRESS BAR GRADIENT BY TIER (KHU COLORS) ---
+    const getBarGradientClass = (progress) => {
+      if (progress >= 70) return 'bg-gradient-to-r from-[#0D326F] to-[#1E509E]';
+      if (progress >= 50) return 'bg-gradient-to-r from-[#B0903E] to-[#C0A353]';
+      return 'bg-gradient-to-r from-[#A40F16] to-[#AD1D19]';
     };
 
     // --- MAIN APP COMPONENT ---
@@ -211,10 +670,14 @@
       const [deptViewMode, setDeptViewMode] = useState('chart');
       const [selectedUpperTask, setSelectedUpperTask] = useState('전체');
       const [upperTaskViewMode, setUpperTaskViewMode] = useState('chart');
-      
+
       const [statusFilterModal, setStatusFilterModal] = useState(null);
       const [detailModalTask, setDetailModalTask] = useState(null);
       const [searchQuery, setSearchQuery] = useState('');
+      const [motionCycle, setMotionCycle] = useState(0);
+
+      const [deptSectionRef, deptSectionVisible] = useScrollReveal(0.05);
+      const [upperSectionRef, upperSectionVisible] = useScrollReveal(0.05);
 
       const showToast = (msg) => {
         setToastMsg(msg);
@@ -230,6 +693,7 @@
             const json = await res.json();
             if (json && json.tasks) {
               setData(json);
+              setMotionCycle((c) => c + 1);
               if (forceRefresh) {
                 showToast(json.source === 'live-notion-api' ? '⚡ 노션 실시간 데이터와 동기화되었습니다!' : '✅ 최신 데이터가 갱신되었습니다.');
               }
@@ -238,12 +702,14 @@
             const staticRes = await fetch('/data/dashboard-data.json');
             const staticJson = await staticRes.json();
             setData(staticJson);
+            setMotionCycle((c) => c + 1);
           }
         } catch (err) {
           try {
             const staticRes = await fetch('/data/dashboard-data.json');
             const staticJson = await staticRes.json();
             setData(staticJson);
+            setMotionCycle((c) => c + 1);
           } catch (e) {}
         } finally {
           setLoading(false);
@@ -265,19 +731,17 @@
         rawDepts.forEach(d => deptMap.set(d.name, d));
 
         const ordered = [];
-        // Add by preferred order
         DEPT_ORDER.slice(1).forEach(name => {
           if (deptMap.has(name)) {
             ordered.push(deptMap.get(name));
             deptMap.delete(name);
           }
         });
-        // Append any remaining
         deptMap.forEach(d => ordered.push(d));
         return ordered;
       }, [data.departments]);
 
-      // Sorted Upper Tasks by Task Count Descending (과제 수가 많은 것부터 보이도록 순서 수정)
+      // Sorted Upper Tasks by Task Count Descending
       const sortedUpperTasks = useMemo(() => {
         const list = [...(data.upperTasks || [])];
         return list.sort((a, b) => b.count - a.count);
@@ -291,7 +755,7 @@
         }
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
-          list = list.filter(t => 
+          list = list.filter(t =>
             t.taskName.toLowerCase().includes(q) ||
             t.taskId.toLowerCase().includes(q) ||
             t.departmentName.toLowerCase().includes(q)
@@ -315,41 +779,62 @@
         return (data.tasks || []).filter(t => t.statusTier === statusFilterModal);
       }, [data.tasks, statusFilterModal]);
 
+      const goodPct = data.totalTasks ? Math.round((data.statusDistribution['양호'] / data.totalTasks) * 100) : 0;
+      const warnPct = data.totalTasks ? Math.round((data.statusDistribution['주의'] / data.totalTasks) * 100) : 0;
+      const lowPct = data.totalTasks ? Math.round((data.statusDistribution['미흡'] / data.totalTasks) * 100) : 0;
+
       return (
-        <div className="min-h-screen flex flex-col bg-paper-warmth text-ink-black selection:bg-sky-tint selection:text-notion-blue">
-          
+        <div className="min-h-screen flex flex-col text-ink selection:bg-khu-blue-soft selection:text-khu-blue">
+
           {/* TOAST NOTIFICATION */}
           {toastMsg && (
-            <div className="fixed bottom-6 right-6 z-50 bg-ink-black text-pure-white text-xs px-4 py-3 rounded-pill shadow-lg flex items-center space-x-2 animate-bounce">
+            <div className="fixed bottom-6 right-6 z-50 bg-khu-blue text-white text-xs font-medium px-5 py-3.5 rounded-pill shadow-overlay border border-khu-gold/40 flex items-center space-x-2 animate-toast">
               <span>{toastMsg}</span>
             </div>
           )}
 
-          {/* STICKY TOP NAVIGATION BAR (Notion Style) */}
-          <header className="sticky top-0 z-30 bg-pure-white/95 backdrop-blur-sm border-b border-black/[0.08] shadow-nav">
-            <div className="max-w-[1360px] mx-auto px-6 h-14 flex items-center justify-between">
-              
-              {/* Header Title: 학무부총장(서울) 생성과제 관리 */}
-              <div className="flex items-center space-x-3">
-                <span className="w-2.5 h-2.5 rounded-full bg-notion-blue"></span>
-                <span className="text-base sm:text-lg font-semibold tracking-tight text-ink-black">
-                  학무부총장(서울) 생성과제 관리
-                </span>
-                <span className="hidden sm:inline-block text-xs text-stone border-l border-black/[0.08] pl-3">
-                  실행과제 대시보드
-                </span>
+          {/* STICKY TOP NAVIGATION BAR (Kyung Hee Official Brand Header) */}
+          <header className="sticky top-0 z-30 bg-surface/92 backdrop-blur-md border-b border-khu-blue/10 shadow-nav">
+            {/* Kyung Hee Official 3-Color Signature Bar */}
+            <div className="h-[3px] w-full flex overflow-hidden animate-ribbon">
+              <div className="w-[46%] bg-khu-red"></div>
+              <div className="w-[14%] bg-khu-gold"></div>
+              <div className="w-[40%] bg-khu-blue"></div>
+            </div>
+
+            <div className="max-w-[1360px] mx-auto px-6 h-16 flex items-center justify-between">
+
+              {/* Top-Left Logo + Header Title */}
+              <div className="flex items-center space-x-3.5 min-w-0">
+                <a href="#overview" className="flex items-center space-x-3 group flex-shrink-0">
+                  <div className="relative w-10 h-10 flex items-center justify-center animate-crest">
+                    <img
+                      src="/khu-logo.png"
+                      alt="경희대학교 로고"
+                      className="w-10 h-10 object-contain drop-shadow-sm transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3"
+                    />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-[15px] sm:text-base font-bold tracking-tight text-khu-blue leading-tight group-hover:text-khu-red transition-colors">
+                      학무부총장(서울) 생성과제 관리
+                    </span>
+                    <span className="text-[11px] font-medium text-khu-gray tracking-tight hidden sm:block">
+                      부서별 연간 업무추진 현황 모니터링
+                    </span>
+                  </div>
+                </a>
               </div>
 
               {/* Navigation Links & Live Actions */}
               <div className="flex items-center space-x-2 sm:space-x-3">
                 <nav className="hidden md:flex items-center space-x-1">
-                  <a href="#overview" className="px-3 py-1.5 rounded-btn text-xs text-stone hover:text-ink-black hover:bg-black/[0.04] transition-colors">
+                  <a href="#overview" className="px-3 py-1.5 rounded-btn text-xs font-medium text-khu-gray hover:text-khu-blue hover:bg-khu-blue-soft transition-colors">
                     전체 개요
                   </a>
-                  <a href="#departments" className="px-3 py-1.5 rounded-btn text-xs text-stone hover:text-ink-black hover:bg-black/[0.04] transition-colors">
+                  <a href="#departments" className="px-3 py-1.5 rounded-btn text-xs font-medium text-khu-gray hover:text-khu-blue hover:bg-khu-blue-soft transition-colors">
                     부서별 현황
                   </a>
-                  <a href="#upper-tasks" className="px-3 py-1.5 rounded-btn text-xs text-stone hover:text-ink-black hover:bg-black/[0.04] transition-colors">
+                  <a href="#upper-tasks" className="px-3 py-1.5 rounded-btn text-xs font-medium text-khu-gray hover:text-khu-blue hover:bg-khu-blue-soft transition-colors">
                     상위과제별 현황
                   </a>
                 </nav>
@@ -357,14 +842,14 @@
                 {/* Connection Status Pill */}
                 <button
                   onClick={() => setShowTokenHelpModal(true)}
-                  className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-pill text-[11px] border transition-colors ${
-                    isLive 
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
-                      : 'bg-black/[0.04] text-stone border-black/[0.08] hover:bg-black/[0.07]'
+                  className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-pill text-[11px] font-semibold border transition-all hover:scale-[1.03] active:scale-95 ${
+                    isLive
+                      ? 'bg-khu-blue-soft text-khu-blue border-khu-blue/25'
+                      : 'bg-surface-subtle text-khu-gray border-khu-silver/50 hover:border-khu-gray'
                   }`}
                   title="클릭하여 노션 실시간 연동 상태 확인"
                 >
-                  <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-emerald-500 animate-pulse' : 'bg-stone'}`}></span>
+                  <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-khu-red animate-pulse' : 'bg-khu-silver'}`}></span>
                   <span>{isLive ? '실시간 연동' : '스냅샷 모드'}</span>
                 </button>
 
@@ -372,7 +857,7 @@
                 <button
                   onClick={() => loadData(true)}
                   disabled={syncing}
-                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-btn bg-notion-blue text-pure-white text-xs font-medium hover:bg-[#0060b8] transition-all active:scale-95 disabled:opacity-50 shadow-sm"
+                  className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-btn bg-khu-red text-white text-xs font-semibold hover:bg-khu-red-bar transition-all hover:shadow-md active:scale-95 disabled:opacity-50"
                 >
                   <IconRefresh spinning={syncing} />
                   <span className="hidden sm:inline">{syncing ? '동기화 중...' : '새로고침'}</span>
@@ -382,198 +867,279 @@
           </header>
 
           <main className="flex-1 max-w-[1360px] w-full mx-auto px-6 py-10 space-y-16">
-            
+
             {/* ============================================================ */}
             {/* SECTION 1: OVERVIEW / HERO (전체 개요)                         */}
             {/* ============================================================ */}
-            <section id="overview" className="space-y-6 scroll-mt-20">
-              
-              {/* Header Title with Notion Highlight Pill & One-line Subtitle */}
-              <div className="space-y-2">
-                <div className="inline-flex items-center space-x-2 text-xs font-medium text-stone tracking-wide">
-                  <span>경희대학교</span>
-                  <span>·</span>
+            <section id="overview" className="space-y-7 scroll-mt-24">
+
+              {/* Hero Title Block with Presentation Kinetic Motion */}
+              <div className="space-y-3">
+                <div
+                  className="inline-flex items-center space-x-2 text-xs font-semibold text-khu-gray tracking-wide animate-text-reveal"
+                  style={{ animationDelay: '60ms' }}
+                >
+                  <span className="text-khu-red font-bold">KYUNG HEE UNIVERSITY</span>
+                  <span className="text-khu-silver">·</span>
                   <span>학무부총장(서울) 생성과제 관리</span>
                   {isLive && (
-                    <span className="px-2 py-0.5 rounded-pill bg-sky-tint text-notion-blue text-[10px] font-semibold border border-notion-blue/20">
+                    <span className="px-2.5 py-0.5 rounded-pill bg-khu-gold-soft text-khu-gold-dark text-[10px] font-bold border border-khu-gold/45 tracking-wider">
                       LIVE SYNC
                     </span>
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-ink-black">
-                    실행과제 진행현황
+                <div className="flex flex-wrap items-center gap-3">
+                  <h1
+                    className="text-3xl sm:text-4xl md:text-[46px] font-extrabold tracking-tight text-khu-blue leading-tight animate-text-reveal"
+                    style={{ animationDelay: '150ms' }}
+                  >
+                    부서별 연간 업무추진 현황
                   </h1>
-                  <span className="inline-block px-4 py-1 rounded-pill bg-blush-peach text-ink-black text-2xl sm:text-3xl font-semibold tracking-tight">
+                  <span
+                    className="inline-flex items-center px-4 py-1.5 rounded-pill bg-gradient-to-r from-khu-red to-khu-red-bar text-white text-xl sm:text-2xl md:text-3xl font-bold tracking-tight shadow-md border border-khu-gold/40 animate-badge-pop"
+                    style={{ animationDelay: '280ms' }}
+                  >
                     모니터링
                   </span>
                 </div>
 
-                {/* Single Line Description as requested */}
-                <p className="text-slate text-sm font-normal truncate max-w-full">
+                {/* Single Line Description */}
+                <p
+                  className="text-khu-gray text-sm font-normal truncate max-w-full animate-text-reveal"
+                  style={{ animationDelay: '340ms' }}
+                >
                   최신현황 연결과제에 값이 등록된 주요 실행과제를 대상으로 전체 평균 진행률과 부서별·상위과제별 달성률을 종합 분석합니다.
                 </p>
               </div>
 
-              {/* Notion Notebook Metric Cards Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                
+              {/* KPI Metric Cards Grid (Presentation Deck Entrance + Count-Up) */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
+
                 {/* 1. Overall Average Progress Card */}
-                <div className="bg-pure-white rounded-card p-6 border border-black/[0.08] flex flex-col justify-between">
+                <div
+                  className="bg-surface rounded-card p-6 border border-khu-blue/15 shadow-card interactive-card hover:shadow-card-hover flex flex-col justify-between relative overflow-hidden animate-deck-card"
+                  style={{ animationDelay: '180ms' }}
+                >
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-khu-blue via-khu-gold to-khu-red"></div>
                   <div>
-                    <span className="text-xs uppercase tracking-wider text-stone font-medium">전체 평균 진행률</span>
-                    <div className="mt-3 flex items-baseline space-x-2">
-                      <span className="text-5xl font-bold tracking-tight text-ink-black">
-                        {data.avgProgress}%
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs uppercase tracking-wider text-khu-gray font-semibold">전체 평균 진행률</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-khu-blue-soft text-khu-blue">
+                        TOTAL
                       </span>
-                      <span className="text-xs text-stone font-medium">
-                        / 총 {data.totalTasks}과제
+                    </div>
+                    <div className="mt-3 flex items-baseline space-x-2">
+                      <span className="text-5xl font-extrabold tracking-tight text-khu-blue tabular-nums">
+                        <AnimatedNumber value={data.avgProgress} decimals={1} suffix="%" duration={1100} delay={220} />
+                      </span>
+                      <span className="text-xs text-khu-gray font-semibold">
+                        / 총 <AnimatedNumber value={data.totalTasks} duration={800} delay={240} />과제
                       </span>
                     </div>
                   </div>
-                  
-                  <div className="mt-6 pt-4 border-t border-black/[0.06]">
-                    <div className="w-full bg-black/[0.05] h-2 rounded-pill overflow-hidden">
-                      <div 
-                        className="bg-notion-blue h-full rounded-pill transition-all duration-1000 ease-out"
+
+                  <div className="mt-6 pt-4 border-t border-khu-silver/30">
+                    <div className="w-full bg-surface-subtle h-2.5 rounded-pill overflow-hidden">
+                      <div
+                        key={`hero-bar-${motionCycle}`}
+                        className="h-full rounded-pill bg-gradient-to-r from-khu-blue via-[#24529E] to-khu-gold bar-fill-motion"
                         style={{ width: `${Math.min(data.avgProgress, 100)}%` }}
                       ></div>
                     </div>
-                    <div className="flex justify-between items-center text-xs text-stone mt-2">
+                    <div className="flex justify-between items-center text-[11px] text-khu-gray font-medium mt-2">
                       <span>0%</span>
-                      <span>목표 100%</span>
+                      <span className="text-khu-blue font-semibold">목표 100%</span>
                     </div>
                   </div>
                 </div>
 
-                {/* 2. 양호 (70% 이상) Card - Clickable */}
-                <div 
+                {/* 2. 양호 (70% 이상) Card - Kyung Hee Blue */}
+                <div
                   onClick={() => setStatusFilterModal('양호')}
-                  className="bg-pure-white rounded-card p-6 border border-black/[0.08] cursor-pointer hover:border-emerald-400 transition-all group flex flex-col justify-between hover:bg-emerald-50/20"
+                  className="bg-surface rounded-card p-6 border border-khu-blue/15 shadow-card interactive-card hover:shadow-card-hover hover:border-khu-blue/50 hover:bg-khu-blue-soft/30 cursor-pointer group flex flex-col justify-between relative overflow-hidden animate-deck-card"
+                  style={{ animationDelay: '280ms' }}
                 >
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-khu-blue opacity-80 group-hover:opacity-100 transition-opacity"></div>
                   <div className="flex justify-between items-start">
                     <div>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-pill text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-xs font-semibold bg-khu-blue-soft text-khu-blue border border-khu-blue/20">
                         양호 · 70% 이상
                       </span>
                       <div className="mt-3 flex items-baseline space-x-2">
-                        <span className="text-4xl font-bold text-ink-black group-hover:text-emerald-700 transition-colors">
-                          {data.statusDistribution['양호']}
+                        <span className="text-4xl font-extrabold text-ink group-hover:text-khu-blue transition-colors tabular-nums">
+                          <AnimatedNumber value={data.statusDistribution['양호']} duration={950} delay={300} />
                         </span>
-                        <span className="text-xs text-stone">과제 ({data.totalTasks ? Math.round(data.statusDistribution['양호'] / data.totalTasks * 100) : 0}%)</span>
+                        <span className="text-xs text-khu-gray font-medium">
+                          과제 (<AnimatedNumber value={goodPct} suffix="%" duration={950} delay={320} />)
+                        </span>
                       </div>
                     </div>
-                    <div className="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600 font-bold text-xs">
+                    <div className="w-9 h-9 rounded-full bg-khu-blue-soft border border-khu-blue/20 flex items-center justify-center text-khu-blue font-bold text-sm transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6">
                       ✓
                     </div>
                   </div>
-                  
-                  <div className="mt-6 pt-3 border-t border-black/[0.06] flex items-center justify-between text-xs text-stone">
+
+                  <div className="mt-6 pt-3 border-t border-khu-silver/30 flex items-center justify-between text-xs text-khu-gray">
                     <span>정상 순항 중인 과제</span>
-                    <span className="text-notion-blue font-medium group-hover:translate-x-0.5 transition-transform">
+                    <span className="text-khu-blue font-semibold group-hover:translate-x-1 transition-transform">
                       과제 보기 →
                     </span>
                   </div>
                 </div>
 
-                {/* 3. 주의 (50%~70%) Card - Clickable (Marigold Accent) */}
-                <div 
+                {/* 3. 주의 (50%~70%) Card - Kyung Hee Gold */}
+                <div
                   onClick={() => setStatusFilterModal('주의')}
-                  className="bg-pure-white rounded-card p-6 border border-black/[0.08] cursor-pointer hover:border-amber-400 transition-all group flex flex-col justify-between hover:bg-amber-50/20"
+                  className="bg-surface rounded-card p-6 border border-khu-gold/30 shadow-card interactive-card hover:shadow-card-hover hover:border-khu-gold hover:bg-khu-gold-soft/45 cursor-pointer group flex flex-col justify-between relative overflow-hidden animate-deck-card"
+                  style={{ animationDelay: '380ms' }}
                 >
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-khu-gold opacity-85 group-hover:opacity-100 transition-opacity"></div>
                   <div className="flex justify-between items-start">
                     <div>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-pill text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-xs font-semibold bg-khu-gold-soft text-khu-gold-dark border border-khu-gold/40">
                         주의 · 50% ~ 70%
                       </span>
                       <div className="mt-3 flex items-baseline space-x-2">
-                        <span className="text-4xl font-bold text-ink-black group-hover:text-amber-700 transition-colors">
-                          {data.statusDistribution['주의']}
+                        <span className="text-4xl font-extrabold text-ink group-hover:text-khu-gold-dark transition-colors tabular-nums">
+                          <AnimatedNumber value={data.statusDistribution['주의']} duration={950} delay={380} />
                         </span>
-                        <span className="text-xs text-stone">과제 ({data.totalTasks ? Math.round(data.statusDistribution['주의'] / data.totalTasks * 100) : 0}%)</span>
+                        <span className="text-xs text-khu-gray font-medium">
+                          과제 (<AnimatedNumber value={warnPct} suffix="%" duration={950} delay={400} />)
+                        </span>
                       </div>
                     </div>
-                    <div className="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center text-amber-700 font-bold text-xs">
+                    <div className="w-9 h-9 rounded-full bg-khu-gold-soft border border-khu-gold/40 flex items-center justify-center text-khu-gold-dark font-bold text-sm transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6">
                       !
                     </div>
                   </div>
-                  
-                  <div className="mt-6 pt-3 border-t border-black/[0.06] flex items-center justify-between text-xs text-stone">
+
+                  <div className="mt-6 pt-3 border-t border-khu-silver/30 flex items-center justify-between text-xs text-khu-gray">
                     <span>집중 점검 대상</span>
-                    <span className="text-amber-700 font-medium group-hover:translate-x-0.5 transition-transform">
+                    <span className="text-khu-gold-dark font-semibold group-hover:translate-x-1 transition-transform">
                       과제 보기 →
                     </span>
                   </div>
                 </div>
 
-                {/* 4. 미흡 (50% 미만) Card - Clickable (Coral Accent) */}
-                <div 
+                {/* 4. 미흡 (50% 미만) Card - Kyung Hee Red */}
+                <div
                   onClick={() => setStatusFilterModal('미흡')}
-                  className="bg-pure-white rounded-card p-6 border border-black/[0.08] cursor-pointer hover:border-rose-400 transition-all group flex flex-col justify-between hover:bg-rose-50/20"
+                  className="bg-surface rounded-card p-6 border border-khu-red/20 shadow-card interactive-card hover:shadow-card-hover hover:border-khu-red/60 hover:bg-khu-red-soft/45 cursor-pointer group flex flex-col justify-between relative overflow-hidden animate-deck-card"
+                  style={{ animationDelay: '480ms' }}
                 >
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-khu-red opacity-85 group-hover:opacity-100 transition-opacity"></div>
                   <div className="flex justify-between items-start">
                     <div>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-pill text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-xs font-semibold bg-khu-red-soft text-khu-red border border-khu-red/25">
                         미흡 · 50% 미만
                       </span>
                       <div className="mt-3 flex items-baseline space-x-2">
-                        <span className="text-4xl font-bold text-ink-black group-hover:text-rose-700 transition-colors">
-                          {data.statusDistribution['미흡']}
+                        <span className="text-4xl font-extrabold text-ink group-hover:text-khu-red transition-colors tabular-nums">
+                          <AnimatedNumber value={data.statusDistribution['미흡']} duration={950} delay={460} />
                         </span>
-                        <span className="text-xs text-stone">과제 ({data.totalTasks ? Math.round(data.statusDistribution['미흡'] / data.totalTasks * 100) : 0}%)</span>
+                        <span className="text-xs text-khu-gray font-medium">
+                          과제 (<AnimatedNumber value={lowPct} suffix="%" duration={950} delay={480} />)
+                        </span>
                       </div>
                     </div>
-                    <div className="w-8 h-8 rounded-full bg-rose-50 flex items-center justify-center text-rose-600 font-bold text-xs">
+                    <div className="w-9 h-9 rounded-full bg-khu-red-soft border border-khu-red/25 flex items-center justify-center text-khu-red font-bold text-sm transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6">
                       ⚠
                     </div>
                   </div>
-                  
-                  <div className="mt-6 pt-3 border-t border-black/[0.06] flex items-center justify-between text-xs text-stone">
+
+                  <div className="mt-6 pt-3 border-t border-khu-silver/30 flex items-center justify-between text-xs text-khu-gray">
                     <span>지원 요청 및 보완 필요</span>
-                    <span className="text-rose-600 font-medium group-hover:translate-x-0.5 transition-transform">
+                    <span className="text-khu-red font-semibold group-hover:translate-x-1 transition-transform">
                       과제 보기 →
                     </span>
                   </div>
                 </div>
 
+              </div>
+
+              {/* Overall Status Composition Animated Ribbon */}
+              <div
+                className="bg-surface rounded-card px-6 py-4 border border-khu-blue/10 shadow-card animate-deck-card"
+                style={{ animationDelay: '540ms' }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2.5">
+                  <span className="font-semibold text-khu-blue tracking-tight">전체 과제 달성률 분포 비율</span>
+                  <div className="flex items-center space-x-4 text-[11px] font-medium text-khu-gray">
+                    <span className="inline-flex items-center"><span className="w-2 h-2 rounded-full bg-khu-blue mr-1.5"></span>양호 {goodPct}%</span>
+                    <span className="inline-flex items-center"><span className="w-2 h-2 rounded-full bg-khu-gold mr-1.5"></span>주의 {warnPct}%</span>
+                    <span className="inline-flex items-center"><span className="w-2 h-2 rounded-full bg-khu-red mr-1.5"></span>미흡 {lowPct}%</span>
+                  </div>
+                </div>
+                <div className="w-full h-3 rounded-pill bg-surface-subtle overflow-hidden flex gap-0.5">
+                  <div
+                    key={`dist-good-${motionCycle}`}
+                    onClick={() => setStatusFilterModal('양호')}
+                    title={`양호 ${goodPct}%`}
+                    className="h-full bg-gradient-to-r from-khu-blue to-khu-blue-bright bar-fill-motion cursor-pointer hover:brightness-110 transition-all"
+                    style={{ width: `${goodPct}%`, animationDelay: '150ms' }}
+                  ></div>
+                  <div
+                    key={`dist-warn-${motionCycle}`}
+                    onClick={() => setStatusFilterModal('주의')}
+                    title={`주의 ${warnPct}%`}
+                    className="h-full bg-gradient-to-r from-[#B39342] to-khu-gold bar-fill-motion cursor-pointer hover:brightness-110 transition-all"
+                    style={{ width: `${warnPct}%`, animationDelay: '300ms' }}
+                  ></div>
+                  <div
+                    key={`dist-low-${motionCycle}`}
+                    onClick={() => setStatusFilterModal('미흡')}
+                    title={`미흡 ${lowPct}%`}
+                    className="h-full bg-gradient-to-r from-khu-red to-khu-red-bar bar-fill-motion cursor-pointer hover:brightness-110 transition-all"
+                    style={{ width: `${lowPct}%`, animationDelay: '450ms' }}
+                  ></div>
+                </div>
               </div>
             </section>
 
             {/* ============================================================ */}
             {/* SECTION 2: DEPARTMENT BREAKDOWN (보고부서별 현황)              */}
             {/* ============================================================ */}
-            <section id="departments" className="space-y-6 pt-8 border-t border-black/[0.08] scroll-mt-20">
-              
+            <section
+              id="departments"
+              ref={deptSectionRef}
+              className={`space-y-6 pt-10 border-t border-khu-silver/40 scroll-mt-24 reveal-section ${
+                deptSectionVisible ? 'reveal-visible' : 'reveal-hidden'
+              }`}
+            >
+
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="text-xs uppercase tracking-wider text-stone font-semibold">Department Breakdown</div>
-                  <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink-black">
+                <div className="space-y-1.5">
+                  <div className="inline-flex items-center space-x-2 text-xs uppercase tracking-widest text-khu-red font-bold">
+                    <span className="w-4 h-[2px] bg-khu-gold inline-block"></span>
+                    <span>Department Breakdown</span>
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-khu-blue">
                     보고부서별 실행과제 현황
                   </h2>
-                  <p className="text-slate text-sm">
+                  <p className="text-khu-gray text-sm">
                     조회하고자 하는 부서를 선택하거나, 가로 막대 차트와 비주얼 카드 모드를 전환하여 진행률을 확인하세요.
                   </p>
                 </div>
 
-                {/* View Mode Toggle (Notion Style) */}
-                <div className="inline-flex items-center p-1 rounded-btn bg-black/[0.04] border border-black/[0.06] self-start md:self-auto">
+                {/* View Mode Toggle */}
+                <div className="inline-flex items-center p-1 rounded-btn bg-surface-subtle border border-khu-silver/40 self-start md:self-auto">
                   <button
                     onClick={() => setDeptViewMode('chart')}
-                    className={`flex items-center px-3 py-1.5 rounded-btn text-xs font-medium transition-all ${
-                      deptViewMode === 'chart' 
-                        ? 'bg-pure-white text-ink-black shadow-sm font-semibold' 
-                        : 'text-stone hover:text-ink-black'
+                    className={`flex items-center px-3.5 py-1.5 rounded-btn text-xs font-medium transition-all ${
+                      deptViewMode === 'chart'
+                        ? 'bg-khu-blue text-white shadow-sm font-semibold'
+                        : 'text-khu-gray hover:text-khu-blue'
                     }`}
                   >
                     <IconBarChart /> 차트 + 상세목록
                   </button>
                   <button
                     onClick={() => setDeptViewMode('grid')}
-                    className={`flex items-center px-3 py-1.5 rounded-btn text-xs font-medium transition-all ${
-                      deptViewMode === 'grid' 
-                        ? 'bg-pure-white text-ink-black shadow-sm font-semibold' 
-                        : 'text-stone hover:text-ink-black'
+                    className={`flex items-center px-3.5 py-1.5 rounded-btn text-xs font-medium transition-all ${
+                      deptViewMode === 'grid'
+                        ? 'bg-khu-blue text-white shadow-sm font-semibold'
+                        : 'text-khu-gray hover:text-khu-blue'
                     }`}
                   >
                     <IconGrid /> 비주얼 카드 그리드
@@ -581,14 +1147,14 @@
                 </div>
               </div>
 
-              {/* Department Selector Pill Menu (In the EXACT ORDER requested by user) */}
+              {/* Department Selector Pill Menu (EXACT ORDER preserved) */}
               <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
                 <button
                   onClick={() => setSelectedDept('전체')}
-                  className={`px-3.5 py-1.5 rounded-pill text-xs font-medium whitespace-nowrap transition-all border ${
+                  className={`px-4 py-2 rounded-pill text-xs font-semibold whitespace-nowrap transition-all border active:scale-95 ${
                     selectedDept === '전체'
-                      ? 'bg-ink-black text-pure-white border-transparent'
-                      : 'bg-pure-white text-stone border-black/[0.08] hover:text-ink-black hover:border-black/20'
+                      ? 'bg-khu-red text-white border-khu-red shadow-sm'
+                      : 'bg-surface text-khu-gray border-khu-silver/50 hover:text-khu-blue hover:border-khu-blue/40'
                   }`}
                 >
                   전체부서 ({data.totalTasks})
@@ -597,15 +1163,15 @@
                   <button
                     key={dept.name}
                     onClick={() => setSelectedDept(dept.name)}
-                    className={`px-3.5 py-1.5 rounded-pill text-xs font-medium whitespace-nowrap transition-all flex items-center space-x-1.5 border ${
+                    className={`px-4 py-2 rounded-pill text-xs font-semibold whitespace-nowrap transition-all flex items-center space-x-1.5 border active:scale-95 ${
                       selectedDept === dept.name
-                        ? 'bg-ink-black text-pure-white border-transparent'
-                        : 'bg-pure-white text-stone border-black/[0.08] hover:text-ink-black hover:border-black/20'
+                        ? 'bg-khu-red text-white border-khu-red shadow-sm'
+                        : 'bg-surface text-khu-gray border-khu-silver/50 hover:text-khu-blue hover:border-khu-blue/40'
                     }`}
                   >
                     <span>{dept.name}</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                      selectedDept === dept.name ? 'bg-white/20 text-white' : 'bg-black/[0.05] text-stone'
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
+                      selectedDept === dept.name ? 'bg-white/25 text-white' : 'bg-surface-subtle text-khu-blue'
                     }`}>
                       {dept.count}
                     </span>
@@ -615,17 +1181,20 @@
 
               {/* Search Box */}
               <div className="relative max-w-md">
+                <span className="absolute left-3.5 top-2.5 pointer-events-none">
+                  <IconSearch />
+                </span>
                 <input
                   type="text"
                   placeholder="실행과제명 또는 과제 ID 검색..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-pure-white border border-black/[0.08] rounded-btn px-4 py-2 text-xs text-ink-black placeholder-stone/60 focus:outline-none focus:border-notion-blue focus:ring-1 focus:ring-notion-blue transition-all"
+                  className="w-full bg-surface border border-khu-silver/55 rounded-btn pl-10 pr-8 py-2.5 text-xs text-ink placeholder-khu-silver focus:outline-none focus:border-khu-blue focus:ring-2 focus:ring-khu-blue/15 transition-all shadow-sm"
                 />
                 {searchQuery && (
-                  <button 
+                  <button
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-3 top-2.5 text-xs text-stone hover:text-ink-black"
+                    className="absolute right-3 top-2.5 text-xs text-khu-gray hover:text-khu-red transition-colors"
                   >
                     ✕
                   </button>
@@ -634,59 +1203,61 @@
 
               {/* Content View: Bar Chart or Card Grid */}
               {deptViewMode === 'chart' ? (
-                <div className="space-y-6">
+                <div key={`dept-chart-${selectedDept}-${motionCycle}`} className="space-y-6">
                   {/* Horizontal Bar Chart Card */}
-                  <div className="bg-pure-white rounded-card p-6 border border-black/[0.08]">
-                    <div className="flex items-center justify-between mb-4 pb-3 border-b border-black/[0.06]">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-stone">
-                        진행률 비교 차트 · {selectedDept}
+                  <div className="bg-surface rounded-card p-6 border border-khu-blue/12 shadow-card">
+                    <div className="flex items-center justify-between mb-5 pb-3.5 border-b border-khu-silver/30">
+                      <span className="text-xs font-bold uppercase tracking-wider text-khu-blue flex items-center space-x-2">
+                        <span className="w-2 h-2 rounded-full bg-khu-red"></span>
+                        <span>진행률 비교 차트 · {selectedDept}</span>
                       </span>
-                      <span className="text-xs text-stone font-medium">
+                      <span className="text-xs text-khu-gray font-semibold bg-surface-subtle px-2.5 py-1 rounded-pill">
                         총 {deptFilteredTasks.length}건
                       </span>
                     </div>
 
-                    <div className="space-y-3.5">
-                      {deptFilteredTasks.map(task => (
-                        <div 
-                          key={task.id} 
+                    <div className="space-y-3">
+                      {deptFilteredTasks.map((task, idx) => (
+                        <div
+                          key={task.id}
                           onClick={() => setDetailModalTask(task)}
-                          className="group cursor-pointer p-2.5 rounded-btn hover:bg-black/[0.02] transition-colors border border-transparent hover:border-black/[0.06]"
+                          style={{ animationDelay: `${Math.min(idx * 52, 600)}ms` }}
+                          className="group cursor-pointer p-3 rounded-btn hover:bg-khu-blue-soft/45 transition-all duration-200 border border-transparent hover:border-khu-blue/20 hover:translate-x-1 animate-chart-row"
                         >
-                          <div className="flex justify-between items-center text-xs mb-1.5">
+                          <div className="flex justify-between items-center text-xs mb-2">
                             <div className="flex items-center space-x-2 truncate pr-4">
-                              <span className="font-mono text-[11px] text-stone flex-shrink-0 bg-black/[0.04] px-1.5 py-0.5 rounded">
+                              <span className="font-mono text-[11px] text-khu-blue font-semibold flex-shrink-0 bg-khu-blue-soft px-2 py-0.5 rounded">
                                 {task.taskId || 'TASK'}
                               </span>
-                              <span className="font-medium text-ink-black group-hover:text-notion-blue transition-colors truncate">
+                              <span className="font-semibold text-ink group-hover:text-khu-red transition-colors truncate">
                                 {task.taskName}
                               </span>
-                              <span className="text-[11px] text-stone flex-shrink-0">
+                              <span className="text-[11px] text-khu-gray flex-shrink-0">
                                 ({task.departmentName})
                               </span>
                             </div>
-                            <div className="flex items-center space-x-2 flex-shrink-0">
+                            <div className="flex items-center space-x-2.5 flex-shrink-0">
                               <StatusBadge tier={task.statusTier} />
-                              <span className="font-mono font-semibold text-ink-black text-xs w-10 text-right">
+                              <span className="font-mono font-bold text-khu-blue text-xs w-11 text-right tabular-nums">
                                 {task.progress}%
                               </span>
                             </div>
                           </div>
 
-                          <div className="w-full bg-black/[0.05] h-2 rounded-pill overflow-hidden">
-                            <div 
-                              className={`h-full rounded-pill transition-all duration-700 ${
-                                task.progress >= 70 ? 'bg-emerald-500' :
-                                task.progress >= 50 ? 'bg-marigold' : 'bg-coral'
-                              }`}
-                              style={{ width: `${Math.min(task.progress, 100)}%` }}
+                          <div className="w-full bg-surface-subtle h-2.5 rounded-pill overflow-hidden">
+                            <div
+                              className={`h-full rounded-pill bar-fill-motion ${getBarGradientClass(task.progress)}`}
+                              style={{
+                                width: `${Math.min(task.progress, 100)}%`,
+                                animationDelay: `${Math.min(idx * 56 + 125, 700)}ms`
+                              }}
                             ></div>
                           </div>
                         </div>
                       ))}
 
                       {deptFilteredTasks.length === 0 && (
-                        <div className="py-12 text-center text-sm text-stone">
+                        <div className="py-12 text-center text-sm text-khu-gray">
                           조건에 부합하는 과제가 없습니다.
                         </div>
                       )}
@@ -695,36 +1266,39 @@
 
                   {/* Detailed Cards List */}
                   <div className="space-y-3">
-                    <div className="text-xs uppercase tracking-wider text-stone font-semibold px-1">
-                      과제 상세 리스트 (클릭 시 전체 보고서 확인)
+                    <div className="text-xs uppercase tracking-wider text-khu-gray font-bold px-1 flex items-center space-x-2">
+                      <span>과제 상세 리스트 (클릭 시 3D 카드플립 보고서 확인)</span>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {deptFilteredTasks.map(task => (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {deptFilteredTasks.map((task, idx) => (
                         <div
                           key={task.id}
                           onClick={() => setDetailModalTask(task)}
-                          className="bg-pure-white rounded-card p-5 border border-black/[0.08] hover:border-notion-blue/50 cursor-pointer transition-all flex flex-col justify-between space-y-3 hover:bg-black/[0.01]"
+                          style={{ animationDelay: `${Math.min(idx * 45, 420)}ms` }}
+                          className="bg-surface rounded-card p-5 border border-khu-blue/10 shadow-card interactive-card hover:shadow-card-hover hover:border-khu-red/40 cursor-pointer flex flex-col justify-between space-y-3 group animate-deck-card"
                         >
                           <div>
-                            <div className="flex items-center justify-between text-xs mb-2">
-                              <span className="text-stone font-mono text-[11px] bg-black/[0.04] px-1.5 py-0.5 rounded">{task.taskId || task.reportKey}</span>
+                            <div className="flex items-center justify-between text-xs mb-2.5">
+                              <span className="text-khu-blue font-mono text-[11px] font-semibold bg-khu-blue-soft px-2 py-0.5 rounded">
+                                {task.taskId || task.reportKey}
+                              </span>
                               <StatusBadge tier={task.statusTier} />
                             </div>
-                            <h3 className="font-semibold text-sm text-ink-black line-clamp-1">
+                            <h3 className="font-bold text-sm text-ink group-hover:text-khu-blue transition-colors line-clamp-1">
                               {task.taskName}
                             </h3>
                             {task.summary && (
-                              <p className="text-xs text-graphite mt-2 line-clamp-2 leading-relaxed">
+                              <p className="text-xs text-khu-gray mt-2 line-clamp-2 leading-relaxed">
                                 {task.summary}
                               </p>
                             )}
                           </div>
 
-                          <div className="pt-3 border-t border-black/[0.06] flex items-center justify-between text-xs">
-                            <span className="text-stone text-[11px]">추진단계: {task.phase}</span>
+                          <div className="pt-3 border-t border-khu-silver/30 flex items-center justify-between text-xs">
+                            <span className="text-khu-gray text-[11px]">추진단계: <strong className="text-ink-soft font-semibold">{task.phase}</strong></span>
                             <div className="flex items-center space-x-1.5">
-                              <span className="text-stone">진행률:</span>
-                              <span className="font-semibold text-ink-black font-mono">{task.progress}%</span>
+                              <span className="text-khu-gray">진행률:</span>
+                              <span className="font-bold text-khu-blue font-mono">{task.progress}%</span>
                             </div>
                           </div>
                         </div>
@@ -734,42 +1308,46 @@
                 </div>
               ) : (
                 /* Grid Mode */
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {deptFilteredTasks.map(task => (
+                <div key={`dept-grid-${selectedDept}-${motionCycle}`} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {deptFilteredTasks.map((task, idx) => (
                     <div
                       key={task.id}
                       onClick={() => setDetailModalTask(task)}
-                      className="bg-pure-white rounded-card p-6 border border-black/[0.08] hover:border-notion-blue/50 transition-all cursor-pointer flex flex-col justify-between space-y-4 hover:-translate-y-0.5"
+                      style={{ animationDelay: `${Math.min(idx * 55, 480)}ms` }}
+                      className="bg-surface rounded-card p-6 border border-khu-blue/12 shadow-card interactive-card hover:shadow-card-hover hover:border-khu-gold cursor-pointer flex flex-col justify-between space-y-4 group relative overflow-hidden animate-deck-card"
                     >
+                      <div className={`absolute top-0 left-0 right-0 h-1 ${
+                        task.progress >= 70 ? 'bg-khu-blue' : task.progress >= 50 ? 'bg-khu-gold' : 'bg-khu-red'
+                      } opacity-75 group-hover:opacity-100 transition-opacity`}></div>
                       <div>
                         <div className="flex items-start justify-between">
-                          <ProgressRing progress={task.progress} size={54} strokeWidth={4.5} />
+                          <ProgressRing progress={task.progress} size={56} strokeWidth={5} delay={Math.min(idx * 50, 350)} />
                           <StatusBadge tier={task.statusTier} />
                         </div>
 
                         <div className="mt-4">
-                          <span className="text-[11px] font-mono text-stone bg-black/[0.04] px-1.5 py-0.5 rounded">
+                          <span className="text-[11px] font-mono font-semibold text-khu-blue bg-khu-blue-soft px-2 py-0.5 rounded">
                             {task.taskId || task.reportKey}
                           </span>
-                          <h3 className="font-semibold text-base text-ink-black mt-1.5 line-clamp-2">
+                          <h3 className="font-bold text-base text-ink group-hover:text-khu-blue transition-colors mt-2 line-clamp-2">
                             {task.taskName}
                           </h3>
                         </div>
 
                         {task.summary ? (
-                          <p className="text-xs text-graphite mt-3 line-clamp-3 leading-relaxed">
+                          <p className="text-xs text-khu-gray mt-3 line-clamp-3 leading-relaxed">
                             {task.summary}
                           </p>
                         ) : (
-                          <p className="text-xs text-stone italic mt-3">
+                          <p className="text-xs text-khu-silver italic mt-3">
                             등록된 핵심요약이 없습니다.
                           </p>
                         )}
                       </div>
 
-                      <div className="pt-3 border-t border-black/[0.06] flex items-center justify-between text-[11px] text-stone">
-                        <span>{task.departmentName}</span>
-                        <span className="font-medium text-notion-blue">상세보기 →</span>
+                      <div className="pt-3 border-t border-khu-silver/30 flex items-center justify-between text-[11px] text-khu-gray">
+                        <span className="font-medium">{task.departmentName}</span>
+                        <span className="font-semibold text-khu-red group-hover:translate-x-1 transition-transform">상세보기 →</span>
                       </div>
                     </div>
                   ))}
@@ -781,37 +1359,46 @@
             {/* ============================================================ */}
             {/* SECTION 3: UPPER TASK BREAKDOWN (상위과제별 현황)              */}
             {/* ============================================================ */}
-            <section id="upper-tasks" className="space-y-6 pt-8 border-t border-black/[0.08] scroll-mt-20">
-              
+            <section
+              id="upper-tasks"
+              ref={upperSectionRef}
+              className={`space-y-6 pt-10 border-t border-khu-silver/40 scroll-mt-24 reveal-section ${
+                upperSectionVisible ? 'reveal-visible' : 'reveal-hidden'
+              }`}
+            >
+
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="text-xs uppercase tracking-wider text-stone font-semibold">Strategic Initiatives</div>
-                  <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink-black">
+                <div className="space-y-1.5">
+                  <div className="inline-flex items-center space-x-2 text-xs uppercase tracking-widest text-khu-red font-bold">
+                    <span className="w-4 h-[2px] bg-khu-gold inline-block"></span>
+                    <span>Strategic Initiatives</span>
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-khu-blue">
                     상위과제 기준 실행과제 현황
                   </h2>
-                  <p className="text-slate text-sm">
+                  <p className="text-khu-gray text-sm">
                     상위 전략 과제별로 연계된 실행과제들의 평균 진행률과 과제별 상세 진행현황을 조망합니다. (과제 수 많은 순 정렬)
                   </p>
                 </div>
 
                 {/* View Mode Toggle */}
-                <div className="inline-flex items-center p-1 rounded-btn bg-black/[0.04] border border-black/[0.06] self-start md:self-auto">
+                <div className="inline-flex items-center p-1 rounded-btn bg-surface-subtle border border-khu-silver/40 self-start md:self-auto">
                   <button
                     onClick={() => setUpperTaskViewMode('chart')}
-                    className={`flex items-center px-3 py-1.5 rounded-btn text-xs font-medium transition-all ${
-                      upperTaskViewMode === 'chart' 
-                        ? 'bg-pure-white text-ink-black shadow-sm font-semibold' 
-                        : 'text-stone hover:text-ink-black'
+                    className={`flex items-center px-3.5 py-1.5 rounded-btn text-xs font-medium transition-all ${
+                      upperTaskViewMode === 'chart'
+                        ? 'bg-khu-blue text-white shadow-sm font-semibold'
+                        : 'text-khu-gray hover:text-khu-blue'
                     }`}
                   >
                     <IconBarChart /> 차트 + 상세목록
                   </button>
                   <button
                     onClick={() => setUpperTaskViewMode('grid')}
-                    className={`flex items-center px-3 py-1.5 rounded-btn text-xs font-medium transition-all ${
-                      upperTaskViewMode === 'grid' 
-                        ? 'bg-pure-white text-ink-black shadow-sm font-semibold' 
-                        : 'text-stone hover:text-ink-black'
+                    className={`flex items-center px-3.5 py-1.5 rounded-btn text-xs font-medium transition-all ${
+                      upperTaskViewMode === 'grid'
+                        ? 'bg-khu-blue text-white shadow-sm font-semibold'
+                        : 'text-khu-gray hover:text-khu-blue'
                     }`}
                   >
                     <IconGrid /> 비주얼 카드 그리드
@@ -823,10 +1410,10 @@
               <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
                 <button
                   onClick={() => setSelectedUpperTask('전체')}
-                  className={`px-3.5 py-1.5 rounded-pill text-xs font-medium whitespace-nowrap transition-all border ${
+                  className={`px-4 py-2 rounded-pill text-xs font-semibold whitespace-nowrap transition-all border active:scale-95 ${
                     selectedUpperTask === '전체'
-                      ? 'bg-ink-black text-pure-white border-transparent'
-                      : 'bg-pure-white text-stone border-black/[0.08] hover:text-ink-black hover:border-black/20'
+                      ? 'bg-khu-blue text-white border-khu-blue shadow-sm'
+                      : 'bg-surface text-khu-gray border-khu-silver/50 hover:text-khu-blue hover:border-khu-blue/40'
                   }`}
                 >
                   전체 상위과제 ({sortedUpperTasks.length})
@@ -835,15 +1422,15 @@
                   <button
                     key={u.name}
                     onClick={() => setSelectedUpperTask(u.name)}
-                    className={`px-3.5 py-1.5 rounded-pill text-xs font-medium whitespace-nowrap transition-all flex items-center space-x-1.5 border ${
+                    className={`px-4 py-2 rounded-pill text-xs font-semibold whitespace-nowrap transition-all flex items-center space-x-1.5 border active:scale-95 ${
                       selectedUpperTask === u.name
-                        ? 'bg-ink-black text-pure-white border-transparent'
-                        : 'bg-pure-white text-stone border-black/[0.08] hover:text-ink-black hover:border-black/20'
+                        ? 'bg-khu-blue text-white border-khu-blue shadow-sm'
+                        : 'bg-surface text-khu-gray border-khu-silver/50 hover:text-khu-blue hover:border-khu-blue/40'
                     }`}
                   >
                     <span>{u.name}</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-semibold ${
-                      selectedUpperTask === u.name ? 'bg-white/20 text-white' : 'bg-black/[0.05] text-stone'
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
+                      selectedUpperTask === u.name ? 'bg-khu-gold/90 text-ink' : 'bg-surface-subtle text-khu-red'
                     }`}>
                       {u.count}건 · {u.avgProgress}%
                     </span>
@@ -853,58 +1440,60 @@
 
               {/* View Content */}
               {upperTaskViewMode === 'chart' ? (
-                <div className="space-y-6">
-                  <div className="bg-pure-white rounded-card p-6 border border-black/[0.08]">
-                    <div className="flex items-center justify-between mb-4 pb-3 border-b border-black/[0.06]">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-stone">
-                        진행률 비교 차트 · {selectedUpperTask}
+                <div key={`upper-chart-${selectedUpperTask}-${motionCycle}`} className="space-y-6">
+                  <div className="bg-surface rounded-card p-6 border border-khu-blue/12 shadow-card">
+                    <div className="flex items-center justify-between mb-5 pb-3.5 border-b border-khu-silver/30">
+                      <span className="text-xs font-bold uppercase tracking-wider text-khu-blue flex items-center space-x-2">
+                        <span className="w-2 h-2 rounded-full bg-khu-gold"></span>
+                        <span>진행률 비교 차트 · {selectedUpperTask}</span>
                       </span>
-                      <span className="text-xs text-stone font-medium">
+                      <span className="text-xs text-khu-gray font-semibold bg-surface-subtle px-2.5 py-1 rounded-pill">
                         총 {upperTaskFilteredTasks.length}건
                       </span>
                     </div>
 
-                    <div className="space-y-3.5">
-                      {upperTaskFilteredTasks.map(task => (
-                        <div 
-                          key={task.id} 
+                    <div className="space-y-3">
+                      {upperTaskFilteredTasks.map((task, idx) => (
+                        <div
+                          key={task.id}
                           onClick={() => setDetailModalTask(task)}
-                          className="group cursor-pointer p-2.5 rounded-btn hover:bg-black/[0.02] transition-colors border border-transparent hover:border-black/[0.06]"
+                          style={{ animationDelay: `${Math.min(idx * 52, 600)}ms` }}
+                          className="group cursor-pointer p-3 rounded-btn hover:bg-khu-blue-soft/45 transition-all duration-200 border border-transparent hover:border-khu-blue/20 hover:translate-x-1 animate-chart-row"
                         >
-                          <div className="flex justify-between items-center text-xs mb-1.5">
+                          <div className="flex justify-between items-center text-xs mb-2">
                             <div className="flex items-center space-x-2 truncate pr-4">
-                              <span className="font-mono text-[11px] text-stone flex-shrink-0 bg-black/[0.04] px-1.5 py-0.5 rounded">
+                              <span className="font-mono text-[11px] text-khu-blue font-semibold flex-shrink-0 bg-khu-blue-soft px-2 py-0.5 rounded">
                                 {task.taskId || 'TASK'}
                               </span>
-                              <span className="font-medium text-ink-black group-hover:text-notion-blue transition-colors truncate">
+                              <span className="font-semibold text-ink group-hover:text-khu-red transition-colors truncate">
                                 {task.taskName}
                               </span>
-                              <span className="text-[11px] text-stone flex-shrink-0">
+                              <span className="text-[11px] text-khu-gray flex-shrink-0">
                                 [{task.departmentName}]
                               </span>
                             </div>
-                            <div className="flex items-center space-x-2 flex-shrink-0">
+                            <div className="flex items-center space-x-2.5 flex-shrink-0">
                               <StatusBadge tier={task.statusTier} />
-                              <span className="font-mono font-semibold text-ink-black text-xs w-10 text-right">
+                              <span className="font-mono font-bold text-khu-blue text-xs w-11 text-right tabular-nums">
                                 {task.progress}%
                               </span>
                             </div>
                           </div>
 
-                          <div className="w-full bg-black/[0.05] h-2 rounded-pill overflow-hidden">
-                            <div 
-                              className={`h-full rounded-pill transition-all duration-700 ${
-                                task.progress >= 70 ? 'bg-emerald-500' :
-                                task.progress >= 50 ? 'bg-marigold' : 'bg-coral'
-                              }`}
-                              style={{ width: `${Math.min(task.progress, 100)}%` }}
+                          <div className="w-full bg-surface-subtle h-2.5 rounded-pill overflow-hidden">
+                            <div
+                              className={`h-full rounded-pill bar-fill-motion ${getBarGradientClass(task.progress)}`}
+                              style={{
+                                width: `${Math.min(task.progress, 100)}%`,
+                                animationDelay: `${Math.min(idx * 56 + 125, 700)}ms`
+                              }}
                             ></div>
                           </div>
                         </div>
                       ))}
 
                       {upperTaskFilteredTasks.length === 0 && (
-                        <div className="py-12 text-center text-sm text-stone">
+                        <div className="py-12 text-center text-sm text-khu-gray">
                           해당 상위과제에 연결된 과제가 없습니다.
                         </div>
                       )}
@@ -912,33 +1501,36 @@
                   </div>
 
                   {/* Grid Cards for Upper Task */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {upperTaskFilteredTasks.map(task => (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {upperTaskFilteredTasks.map((task, idx) => (
                       <div
                         key={task.id}
                         onClick={() => setDetailModalTask(task)}
-                        className="bg-pure-white rounded-card p-5 border border-black/[0.08] hover:border-notion-blue/50 cursor-pointer transition-all flex flex-col justify-between space-y-3 hover:bg-black/[0.01]"
+                        style={{ animationDelay: `${Math.min(idx * 45, 420)}ms` }}
+                        className="bg-surface rounded-card p-5 border border-khu-blue/10 shadow-card interactive-card hover:shadow-card-hover hover:border-khu-red/40 cursor-pointer flex flex-col justify-between space-y-3 group animate-deck-card"
                       >
                         <div>
-                          <div className="flex items-center justify-between text-xs mb-2">
-                            <span className="text-stone font-mono text-[11px] bg-black/[0.04] px-1.5 py-0.5 rounded">{task.upperTaskDomain} · {task.departmentName}</span>
+                          <div className="flex items-center justify-between text-xs mb-2.5">
+                            <span className="text-khu-blue font-mono text-[11px] font-semibold bg-khu-blue-soft px-2 py-0.5 rounded">
+                              {task.upperTaskDomain} · {task.departmentName}
+                            </span>
                             <StatusBadge tier={task.statusTier} />
                           </div>
-                          <h3 className="font-semibold text-sm text-ink-black line-clamp-1">
+                          <h3 className="font-bold text-sm text-ink group-hover:text-khu-blue transition-colors line-clamp-1">
                             {task.taskName}
                           </h3>
                           {task.summary && (
-                            <p className="text-xs text-graphite mt-2 line-clamp-2 leading-relaxed">
+                            <p className="text-xs text-khu-gray mt-2 line-clamp-2 leading-relaxed">
                               {task.summary}
                             </p>
                           )}
                         </div>
 
-                        <div className="pt-3 border-t border-black/[0.06] flex items-center justify-between text-xs">
-                          <span className="text-stone text-[11px] font-mono">{task.taskId}</span>
+                        <div className="pt-3 border-t border-khu-silver/30 flex items-center justify-between text-xs">
+                          <span className="text-khu-gray text-[11px] font-mono">{task.taskId}</span>
                           <div className="flex items-center space-x-1.5">
-                            <span className="text-stone">진행률:</span>
-                            <span className="font-semibold text-ink-black font-mono">{task.progress}%</span>
+                            <span className="text-khu-gray">진행률:</span>
+                            <span className="font-bold text-khu-blue font-mono">{task.progress}%</span>
                           </div>
                         </div>
                       </div>
@@ -946,38 +1538,42 @@
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {upperTaskFilteredTasks.map(task => (
+                <div key={`upper-grid-${selectedUpperTask}-${motionCycle}`} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {upperTaskFilteredTasks.map((task, idx) => (
                     <div
                       key={task.id}
                       onClick={() => setDetailModalTask(task)}
-                      className="bg-pure-white rounded-card p-6 border border-black/[0.08] hover:border-notion-blue/50 transition-all cursor-pointer flex flex-col justify-between space-y-4 hover:-translate-y-0.5"
+                      style={{ animationDelay: `${Math.min(idx * 55, 480)}ms` }}
+                      className="bg-surface rounded-card p-6 border border-khu-blue/12 shadow-card interactive-card hover:shadow-card-hover hover:border-khu-gold cursor-pointer flex flex-col justify-between space-y-4 group relative overflow-hidden animate-deck-card"
                     >
+                      <div className={`absolute top-0 left-0 right-0 h-1 ${
+                        task.progress >= 70 ? 'bg-khu-blue' : task.progress >= 50 ? 'bg-khu-gold' : 'bg-khu-red'
+                      } opacity-75 group-hover:opacity-100 transition-opacity`}></div>
                       <div>
                         <div className="flex items-start justify-between">
-                          <ProgressRing progress={task.progress} size={54} strokeWidth={4.5} />
+                          <ProgressRing progress={task.progress} size={56} strokeWidth={5} delay={Math.min(idx * 50, 350)} />
                           <StatusBadge tier={task.statusTier} />
                         </div>
 
                         <div className="mt-4">
-                          <span className="text-[11px] font-mono text-stone bg-black/[0.04] px-1.5 py-0.5 rounded">
+                          <span className="text-[11px] font-mono font-semibold text-khu-blue bg-khu-blue-soft px-2 py-0.5 rounded">
                             {task.upperTaskDomain} · {task.departmentName}
                           </span>
-                          <h3 className="font-semibold text-base text-ink-black mt-1.5 line-clamp-2">
+                          <h3 className="font-bold text-base text-ink group-hover:text-khu-blue transition-colors mt-2 line-clamp-2">
                             {task.taskName}
                           </h3>
                         </div>
 
                         {task.summary && (
-                          <p className="text-xs text-graphite mt-3 line-clamp-3 leading-relaxed">
+                          <p className="text-xs text-khu-gray mt-3 line-clamp-3 leading-relaxed">
                             {task.summary}
                           </p>
                         )}
                       </div>
 
-                      <div className="pt-3 border-t border-black/[0.06] flex items-center justify-between text-[11px] text-stone">
-                        <span>{task.upperTaskName}</span>
-                        <span className="font-medium text-notion-blue">상세보기 →</span>
+                      <div className="pt-3 border-t border-khu-silver/30 flex items-center justify-between text-[11px] text-khu-gray">
+                        <span className="truncate pr-2">{task.upperTaskName}</span>
+                        <span className="font-semibold text-khu-red flex-shrink-0 group-hover:translate-x-1 transition-transform">상세보기 →</span>
                       </div>
                     </div>
                   ))}
@@ -988,103 +1584,110 @@
 
           </main>
 
-          {/* TOKEN HELP MODAL */}
-          {showTokenHelpModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fadeIn">
-              <div 
-                className="bg-pure-white w-full max-w-xl rounded-card shadow-overlay max-h-[85vh] flex flex-col border border-black/[0.08] overflow-hidden"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="p-6 border-b border-black/[0.08] flex items-center justify-between bg-black/[0.02]">
+          {/* ============================================================ */}
+          {/* 3D CARD FLIP MODAL 1: TOKEN HELP MODAL                        */}
+          {/* ============================================================ */}
+          <FlipModal
+            isOpen={showTokenHelpModal}
+            onClose={() => setShowTokenHelpModal(false)}
+            maxWidthClass="max-w-xl"
+          >
+            {(closeModal) => (
+              <>
+                <div className="p-6 border-b border-khu-silver/35 flex items-center justify-between bg-surface-subtle/70">
                   <div>
-                    <h3 className="text-xl font-bold text-ink-black">
+                    <h3 className="text-xl font-bold text-khu-blue">
                       노션 실시간 연동 설정 안내
                     </h3>
-                    <p className="text-xs text-stone mt-0.5">
+                    <p className="text-xs text-khu-gray mt-0.5">
                       Notion API 키를 설정하면 노션 DB 수정 내용이 새로고침 시 실시간 반영됩니다.
                     </p>
                   </div>
-                  <button 
-                    onClick={() => setShowTokenHelpModal(false)}
-                    className="p-1 rounded-full hover:bg-black/[0.05]"
+                  <button
+                    onClick={closeModal}
+                    className="p-1.5 rounded-full hover:bg-khu-red-soft transition-colors"
                   >
                     <IconClose />
                   </button>
                 </div>
 
-                <div className="p-6 overflow-y-auto space-y-4 text-xs text-slate leading-relaxed">
-                  <div className="p-3.5 rounded-btn bg-black/[0.03] space-y-1 border border-black/[0.05]">
-                    <span className="font-semibold text-ink-black block">현재 상태: {isLive ? '🟢 실시간 연동 활성화' : '⚪ 로컬 스냅샷 모드'}</span>
-                    <p>{isLive ? '노션 API와 실시간으로 통신하여 최신 데이터가 반영되고 있습니다.' : 'Notion MCP로 추출한 안정적인 스냅샷 데이터셋이 로드되어 있습니다.'}</p>
+                <div className="p-6 overflow-y-auto space-y-4 text-xs text-ink-soft leading-relaxed">
+                  <div className="p-4 rounded-btn bg-khu-blue-soft/60 space-y-1 border border-khu-blue/15 animate-modal-item" style={{ animationDelay: '160ms' }}>
+                    <span className="font-bold text-khu-blue block">현재 상태: {isLive ? '⚡ 실시간 연동 활성화' : '📁 로컬 스냅샷 모드'}</span>
+                    <p className="text-khu-gray">{isLive ? '노션 API와 실시간으로 통신하여 최신 데이터가 반영되고 있습니다.' : 'Notion MCP로 추출한 안정적인 스냅샷 데이터셋이 로드되어 있습니다.'}</p>
                   </div>
 
-                  <div className="space-y-2">
-                    <h4 className="font-semibold text-ink-black text-sm">실시간 연동 3단계 가이드</h4>
-                    <ol className="list-decimal pl-4 space-y-1.5">
-                      <li><a href="https://www.notion.so/profile/integrations" target="_blank" className="text-notion-blue font-medium underline">노션 개발자 포털</a>에서 <strong>새 통합(Integration)</strong> 만들기</li>
-                      <li>노션의 <strong>‘04. 월간보고 DB’</strong> 우측 상단 <code>···</code> → <strong>연결</strong>에서 생성한 통합 추가</li>
-                      <li>프로젝트 내 <code>.env</code> 파일에 <code>NOTION_API_KEY=secret_...</code> 입력 후 서버 재실행</li>
+                  <div className="space-y-2 animate-modal-item" style={{ animationDelay: '240ms' }}>
+                    <h4 className="font-bold text-ink text-sm">실시간 연동 3단계 가이드</h4>
+                    <ol className="list-decimal pl-4 space-y-1.5 text-khu-gray">
+                      <li><a href="https://www.notion.so/profile/integrations" target="_blank" className="text-khu-blue font-semibold underline hover:text-khu-red">노션 개발자 포털</a>에서 <strong>새 통합(Integration)</strong> 만들기</li>
+                      <li>노션의 <strong>‘04. 월간보고 DB’</strong> 우측 상단 <code className="bg-surface-subtle px-1.5 py-0.5 rounded text-khu-blue">···</code> → <strong>연결</strong>에서 생성한 통합 추가</li>
+                      <li>프로젝트 내 <code className="bg-surface-subtle px-1.5 py-0.5 rounded text-khu-blue">.env</code> 파일에 <code className="bg-surface-subtle px-1.5 py-0.5 rounded text-khu-red">NOTION_API_KEY=secret_...</code> 입력 후 서버 재실행</li>
                     </ol>
                   </div>
                 </div>
 
-                <div className="p-4 border-t border-black/[0.08] bg-black/[0.02] flex justify-end">
+                <div className="p-4 border-t border-khu-silver/35 bg-surface-subtle/60 flex justify-end">
                   <button
-                    onClick={() => setShowTokenHelpModal(false)}
-                    className="px-5 py-2 rounded-btn bg-ink-black text-pure-white text-xs font-medium hover:bg-black/90 transition-colors"
+                    onClick={closeModal}
+                    className="px-5 py-2 rounded-btn bg-khu-blue text-white text-xs font-semibold hover:bg-khu-blue-bright transition-colors"
                   >
                     확인
                   </button>
                 </div>
-              </div>
-            </div>
-          )}
+              </>
+            )}
+          </FlipModal>
 
-          {/* STATUS FILTER MODAL */}
-          {statusFilterModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fadeIn">
-              <div 
-                className="bg-pure-white w-full max-w-2xl rounded-card shadow-overlay max-h-[85vh] flex flex-col border border-black/[0.08] overflow-hidden"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="p-6 border-b border-black/[0.08] flex items-center justify-between bg-black/[0.02]">
+          {/* ============================================================ */}
+          {/* 3D CARD FLIP MODAL 2: STATUS FILTER MODAL                     */}
+          {/* ============================================================ */}
+          <FlipModal
+            isOpen={!!statusFilterModal}
+            onClose={() => setStatusFilterModal(null)}
+            maxWidthClass="max-w-2xl"
+          >
+            {(closeModal) => (
+              <>
+                <div className="p-6 border-b border-khu-silver/35 flex items-center justify-between bg-surface-subtle/70">
                   <div className="flex items-center space-x-3">
                     <StatusBadge tier={statusFilterModal} />
-                    <h3 className="text-xl font-bold text-ink-black">
+                    <h3 className="text-xl font-bold text-khu-blue">
                       {statusFilterModal} 과제 목록
                     </h3>
-                    <span className="text-xs text-stone">
+                    <span className="text-xs font-semibold text-khu-gray">
                       ({statusFilteredTasks.length}건)
                     </span>
                   </div>
-                  <button 
-                    onClick={() => setStatusFilterModal(null)}
-                    className="p-1 rounded-full hover:bg-black/[0.05]"
+                  <button
+                    onClick={closeModal}
+                    className="p-1.5 rounded-full hover:bg-khu-red-soft transition-colors"
                   >
                     <IconClose />
                   </button>
                 </div>
 
-                <div className="p-6 overflow-y-auto space-y-3 divide-y divide-black/[0.06]">
-                  {statusFilteredTasks.map(task => (
-                    <div 
+                <div className="p-6 overflow-y-auto space-y-2.5 divide-y divide-khu-silver/25">
+                  {statusFilteredTasks.map((task, idx) => (
+                    <div
                       key={task.id}
                       onClick={() => setDetailModalTask(task)}
-                      className="pt-3 first:pt-0 cursor-pointer hover:bg-black/[0.02] p-2.5 rounded-btn transition-colors"
+                      style={{ animationDelay: `${Math.min(120 + idx * 40, 460)}ms` }}
+                      className="pt-3 first:pt-0 cursor-pointer hover:bg-khu-blue-soft/45 p-3 rounded-btn transition-all hover:translate-x-1 animate-modal-item"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-mono text-stone">
-                          {task.taskId || task.reportKey} · {task.departmentName}
+                        <span className="text-xs font-mono font-semibold text-khu-blue">
+                          {task.taskId || task.reportKey} · <span className="text-khu-gray font-sans">{task.departmentName}</span>
                         </span>
-                        <span className="text-xs font-mono font-semibold text-ink-black">
+                        <span className="text-xs font-mono font-bold text-khu-red">
                           {task.progress}%
                         </span>
                       </div>
-                      <h4 className="font-semibold text-sm text-ink-black mt-1">
+                      <h4 className="font-bold text-sm text-ink mt-1">
                         {task.taskName}
                       </h4>
                       {task.summary && (
-                        <p className="text-xs text-graphite mt-1 line-clamp-2">
+                        <p className="text-xs text-khu-gray mt-1 line-clamp-2 leading-relaxed">
                           {task.summary}
                         </p>
                       )}
@@ -1092,99 +1695,105 @@
                   ))}
                 </div>
 
-                <div className="p-4 border-t border-black/[0.08] bg-black/[0.02] flex justify-end">
+                <div className="p-4 border-t border-khu-silver/35 bg-surface-subtle/60 flex justify-end">
                   <button
-                    onClick={() => setStatusFilterModal(null)}
-                    className="px-5 py-2 rounded-btn bg-ink-black text-pure-white text-xs font-medium hover:bg-black/90 transition-colors"
+                    onClick={closeModal}
+                    className="px-5 py-2 rounded-btn bg-khu-blue text-white text-xs font-semibold hover:bg-khu-blue-bright transition-colors"
                   >
                     닫기
                   </button>
                 </div>
-              </div>
-            </div>
-          )}
+              </>
+            )}
+          </FlipModal>
 
-          {/* FULL TASK DETAIL MODAL */}
-          {detailModalTask && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fadeIn">
-              <div 
-                className="bg-pure-white w-full max-w-3xl rounded-card shadow-overlay max-h-[90vh] flex flex-col border border-black/[0.08] overflow-hidden"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="p-6 border-b border-black/[0.08] flex items-start justify-between bg-black/[0.02]">
-                  <div className="space-y-1 pr-6">
-                    <div className="flex items-center space-x-2 text-xs">
-                      <span className="font-mono text-stone bg-black/[0.04] px-1.5 py-0.5 rounded">{detailModalTask.taskId || detailModalTask.reportKey}</span>
-                      <span>·</span>
-                      <span className="text-stone font-medium">{detailModalTask.departmentName}</span>
-                      <span>·</span>
+          {/* ============================================================ */}
+          {/* 3D CARD FLIP MODAL 3: FULL TASK DETAIL MODAL                  */}
+          {/* ============================================================ */}
+          <FlipModal
+            isOpen={!!detailModalTask}
+            onClose={() => setDetailModalTask(null)}
+            maxWidthClass="max-w-3xl"
+            zIndexClass="z-[60]"
+          >
+            {(closeModal) => detailModalTask && (
+              <>
+                <div className="p-6 border-b border-khu-silver/35 flex items-start justify-between bg-surface-subtle/75">
+                  <div className="space-y-1.5 pr-6">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-mono font-semibold text-khu-blue bg-khu-blue-soft px-2 py-0.5 rounded">
+                        {detailModalTask.taskId || detailModalTask.reportKey}
+                      </span>
+                      <span className="text-khu-silver">·</span>
+                      <span className="text-khu-gray font-semibold">{detailModalTask.departmentName}</span>
+                      <span className="text-khu-silver">·</span>
                       <StatusBadge tier={detailModalTask.statusTier} />
                     </div>
-                    <h2 className="text-2xl sm:text-3xl font-bold text-ink-black tracking-tight leading-snug">
+                    <h2 className="text-2xl sm:text-3xl font-extrabold text-khu-blue tracking-tight leading-snug">
                       {detailModalTask.taskName}
                     </h2>
                   </div>
-                  <button 
-                    onClick={() => setDetailModalTask(null)}
-                    className="p-1.5 rounded-full hover:bg-black/[0.05] flex-shrink-0"
+                  <button
+                    onClick={closeModal}
+                    className="p-1.5 rounded-full hover:bg-khu-red-soft flex-shrink-0 transition-colors"
                   >
                     <IconClose />
                   </button>
                 </div>
 
                 <div className="p-6 overflow-y-auto space-y-6">
-                  
+
                   {/* Status Metric Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="bg-black/[0.03] p-3.5 rounded-btn border border-black/[0.04]">
-                      <span className="text-[11px] text-stone block">진행률</span>
-                      <span className="text-2xl font-bold text-ink-black mt-1 block">
-                        {detailModalTask.progress}%
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 animate-modal-item" style={{ animationDelay: '150ms' }}>
+                    <div className="bg-khu-blue-soft/65 p-3.5 rounded-btn border border-khu-blue/15">
+                      <span className="text-[11px] font-semibold text-khu-gray block">진행률</span>
+                      <span className="text-2xl font-extrabold text-khu-blue mt-1 block tabular-nums">
+                        <AnimatedNumber value={detailModalTask.progress} suffix="%" duration={700} delay={200} />
                       </span>
                     </div>
-                    <div className="bg-black/[0.03] p-3.5 rounded-btn border border-black/[0.04]">
-                      <span className="text-[11px] text-stone block">추진단계</span>
-                      <span className="font-semibold text-sm text-ink-black mt-2 block">
+                    <div className="bg-surface-subtle p-3.5 rounded-btn border border-khu-silver/35">
+                      <span className="text-[11px] font-semibold text-khu-gray block">추진단계</span>
+                      <span className="font-bold text-sm text-ink mt-2 block">
                         {detailModalTask.phase || '미분류'}
                       </span>
                     </div>
-                    <div className="bg-black/[0.03] p-3.5 rounded-btn border border-black/[0.04]">
-                      <span className="text-[11px] text-stone block">일정상태</span>
-                      <span className="font-semibold text-sm text-ink-black mt-2 block">
+                    <div className="bg-surface-subtle p-3.5 rounded-btn border border-khu-silver/35">
+                      <span className="text-[11px] font-semibold text-khu-gray block">일정상태</span>
+                      <span className="font-bold text-sm text-ink mt-2 block">
                         {detailModalTask.scheduleStatus || '정상'}
                       </span>
                     </div>
-                    <div className="bg-black/[0.03] p-3.5 rounded-btn border border-black/[0.04]">
-                      <span className="text-[11px] text-stone block">검토상태</span>
-                      <span className="font-semibold text-sm text-ink-black mt-2 block">
+                    <div className="bg-surface-subtle p-3.5 rounded-btn border border-khu-silver/35">
+                      <span className="text-[11px] font-semibold text-khu-gray block">검토상태</span>
+                      <span className="font-bold text-sm text-ink mt-2 block">
                         {detailModalTask.reviewStatus || '확정'}
                       </span>
                     </div>
                   </div>
 
                   {/* Metadata */}
-                  <div className="p-4 rounded-btn bg-black/[0.02] border border-black/[0.06] space-y-1.5 text-xs">
+                  <div className="p-4 rounded-btn bg-surface-subtle/75 border border-khu-blue/10 space-y-1.5 text-xs animate-modal-item" style={{ animationDelay: '220ms' }}>
                     <div className="flex">
-                      <span className="w-20 text-stone flex-shrink-0">상위과제:</span>
-                      <span className="font-semibold text-ink-black">{detailModalTask.upperTaskName} ({detailModalTask.upperTaskDomain})</span>
+                      <span className="w-20 text-khu-gray font-semibold flex-shrink-0">상위과제:</span>
+                      <span className="font-bold text-khu-blue">{detailModalTask.upperTaskName} ({detailModalTask.upperTaskDomain})</span>
                     </div>
                     <div className="flex">
-                      <span className="w-20 text-stone flex-shrink-0">주관조직:</span>
-                      <span className="text-graphite">{detailModalTask.parentOrg} · {detailModalTask.departmentName}</span>
+                      <span className="w-20 text-khu-gray font-semibold flex-shrink-0">주관조직:</span>
+                      <span className="text-ink-soft">{detailModalTask.parentOrg} · {detailModalTask.departmentName}</span>
                     </div>
                     {detailModalTask.confirmedAt && (
                       <div className="flex">
-                        <span className="w-20 text-stone flex-shrink-0">확정일시:</span>
-                        <span className="text-graphite">{detailModalTask.confirmedAt}</span>
+                        <span className="w-20 text-khu-gray font-semibold flex-shrink-0">확정일시:</span>
+                        <span className="text-ink-soft">{detailModalTask.confirmedAt}</span>
                       </div>
                     )}
                   </div>
 
                   {/* Summary */}
                   {detailModalTask.summary && (
-                    <div className="space-y-1.5">
-                      <h4 className="text-xs uppercase tracking-wider text-stone font-semibold">핵심요약</h4>
-                      <div className="p-4 rounded-btn bg-pure-white border border-black/[0.08] text-sm text-ink-black leading-relaxed">
+                    <div className="space-y-1.5 animate-modal-item" style={{ animationDelay: '270ms' }}>
+                      <h4 className="text-xs uppercase tracking-wider text-khu-blue font-bold">핵심요약</h4>
+                      <div className="p-4 rounded-btn bg-surface border border-khu-silver/40 text-sm text-ink leading-relaxed">
                         {detailModalTask.summary}
                       </div>
                     </div>
@@ -1192,9 +1801,9 @@
 
                   {/* Achievements */}
                   {detailModalTask.achievements && (
-                    <div className="space-y-1.5">
-                      <h4 className="text-xs uppercase tracking-wider text-stone font-semibold">주요실적</h4>
-                      <div className="p-4 rounded-btn bg-pure-white border border-black/[0.08] text-sm text-ink-black leading-relaxed">
+                    <div className="space-y-1.5 animate-modal-item" style={{ animationDelay: '320ms' }}>
+                      <h4 className="text-xs uppercase tracking-wider text-khu-blue font-bold">주요실적</h4>
+                      <div className="p-4 rounded-btn bg-surface border border-khu-silver/40 text-sm text-ink leading-relaxed">
                         {detailModalTask.achievements}
                       </div>
                     </div>
@@ -1202,9 +1811,9 @@
 
                   {/* Future Plans */}
                   {detailModalTask.futurePlans && (
-                    <div className="space-y-1.5">
-                      <h4 className="text-xs uppercase tracking-wider text-stone font-semibold">향후계획</h4>
-                      <div className="p-4 rounded-btn bg-pure-white border border-black/[0.08] text-sm text-graphite leading-relaxed">
+                    <div className="space-y-1.5 animate-modal-item" style={{ animationDelay: '370ms' }}>
+                      <h4 className="text-xs uppercase tracking-wider text-khu-blue font-bold">향후계획</h4>
+                      <div className="p-4 rounded-btn bg-surface border border-khu-silver/40 text-sm text-ink-soft leading-relaxed">
                         {detailModalTask.futurePlans}
                       </div>
                     </div>
@@ -1212,15 +1821,15 @@
 
                   {/* Risks & Support */}
                   {(detailModalTask.risks || detailModalTask.supportRequests) && (
-                    <div className="p-4 rounded-btn bg-amber-50/50 border border-amber-500/20 space-y-2">
-                      <span className="text-xs font-semibold text-amber-900 block">문제 / 위험요인 및 지원요청</span>
+                    <div className="p-4 rounded-btn bg-khu-red-soft/75 border border-khu-red/25 space-y-2 animate-modal-item" style={{ animationDelay: '410ms' }}>
+                      <span className="text-xs font-bold text-khu-red block">문제 / 위험요인 및 지원요청</span>
                       {detailModalTask.risks && (
-                        <p className="text-xs text-amber-900 leading-relaxed">
+                        <p className="text-xs text-ink leading-relaxed">
                           • 위험요인: {detailModalTask.risks}
                         </p>
                       )}
                       {detailModalTask.supportRequests && (
-                        <p className="text-xs text-amber-900 leading-relaxed">
+                        <p className="text-xs text-ink leading-relaxed">
                           • 지원요청: {detailModalTask.supportRequests}
                         </p>
                       )}
@@ -1228,9 +1837,9 @@
                   )}
 
                   {detailModalTask.reviewMemo && (
-                    <div className="space-y-1.5">
-                      <h4 className="text-xs uppercase tracking-wider text-stone font-semibold">검토메모</h4>
-                      <p className="text-xs text-graphite italic p-3 bg-black/[0.02] border border-black/[0.04] rounded-btn">
+                    <div className="space-y-1.5 animate-modal-item" style={{ animationDelay: '450ms' }}>
+                      <h4 className="text-xs uppercase tracking-wider text-khu-gold-dark font-bold">검토메모</h4>
+                      <p className="text-xs text-ink-soft italic p-3.5 bg-khu-gold-soft/70 border border-khu-gold/35 rounded-btn">
                         {detailModalTask.reviewMemo}
                       </p>
                     </div>
@@ -1238,32 +1847,35 @@
 
                 </div>
 
-                <div className="p-4 border-t border-black/[0.08] bg-black/[0.02] flex justify-between items-center">
-                  <span className="text-xs text-stone font-mono">
+                <div className="p-4 border-t border-khu-silver/35 bg-surface-subtle/60 flex justify-between items-center">
+                  <span className="text-xs text-khu-gray font-mono">
                     보고키: {detailModalTask.reportKey}
                   </span>
                   <button
-                    onClick={() => setDetailModalTask(null)}
-                    className="px-5 py-2 rounded-btn bg-ink-black text-pure-white text-xs font-medium hover:bg-black/90 transition-colors"
+                    onClick={closeModal}
+                    className="px-5 py-2 rounded-btn bg-khu-red text-white text-xs font-semibold hover:bg-khu-red-bar transition-colors shadow-sm"
                   >
                     확인 완료
                   </button>
                 </div>
-              </div>
-            </div>
-          )}
+              </>
+            )}
+          </FlipModal>
 
-          {/* FOOTER: 학무부총장(서울) 생성과제 모니터링 시스템 */}
-          <footer className="mt-16 border-t border-black/[0.08] py-10 bg-pure-white">
-            <div className="max-w-[1360px] mx-auto px-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 text-xs text-stone">
-              <div>
-                <p className="font-semibold text-ink-black text-sm">학무부총장(서울) 생성과제 모니터링 시스템</p>
-                <p className="text-stone mt-1">경희대학교 생성과제 관리 데이터 기반 · Notion Design System 적용</p>
+          {/* FOOTER */}
+          <footer className="mt-16 border-t border-khu-silver/40 py-10 bg-surface">
+            <div className="max-w-[1360px] mx-auto px-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 text-xs text-khu-gray">
+              <div className="flex items-center space-x-3.5">
+                <img src="/khu-logo.png" alt="경희대학교 로고" className="w-8 h-8 object-contain opacity-90" />
+                <div>
+                  <p className="font-bold text-khu-blue text-sm">학무부총장(서울) 생성과제 관리 — 부서별 연간 업무추진 현황 모니터링</p>
+                  <p className="text-khu-gray mt-0.5">경희대학교 생성과제 관리 데이터 기반 · Kyung Hee Color System 적용</p>
+                </div>
               </div>
-              <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-3 font-medium">
                 <span>데이터 최종 갱신: {new Date(data.lastUpdated).toLocaleDateString('ko-KR')}</span>
-                <span>·</span>
-                <span>총 과제: {data.totalTasks}건</span>
+                <span className="text-khu-silver">·</span>
+                <span className="text-khu-blue font-bold">총 과제: {data.totalTasks}건</span>
               </div>
             </div>
           </footer>
