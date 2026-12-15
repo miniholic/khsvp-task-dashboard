@@ -529,6 +529,375 @@
       );
     };
 
+    // --- SAND PARTICLE MORPHING LOGO LOOP (5 KHU EMBLEMS) ---
+    const HERO_MORPH_LOGOS = [
+      { src: '/logos/khu-1.png', label: '경희 엠블럼 1' },
+      { src: '/logos/khu-2.png', label: '경희 엠블럼 2' },
+      { src: '/logos/khu-3.png', label: '경희 엠블럼 3' },
+      { src: '/logos/khu-4.png', label: '경희 엠블럼 4' },
+      { src: '/logos/khu-5.png', label: '경희 엠블럼 5' },
+    ];
+
+    const SandMorphLogos = ({ logos = HERO_MORPH_LOGOS, width = 292, height = 164 }) => {
+      const canvasRef = useRef(null);
+      const stateRef = useRef({
+        loadedLogos: [],
+        particleCount: 2400,
+        particles: [],
+        currentIndex: 0,
+        nextIndex: 1,
+        phase: 'hold', // 'hold' | 'morph'
+        phaseStart: 0,
+        holdDuration: 3200,
+        morphDuration: 2350,
+        rafId: null,
+        paused: false
+      });
+      const [activeIdx, setActiveIdx] = useState(0);
+      const [totalLoaded, setTotalLoaded] = useState(0);
+
+      const triggerTransitionTo = useCallback((targetIndex) => {
+        const st = stateRef.current;
+        if (st.loadedLogos.length < 2) return;
+        const safeTarget = ((targetIndex % st.loadedLogos.length) + st.loadedLogos.length) % st.loadedLogos.length;
+        if (st.phase === 'morph') {
+          st.currentIndex = st.nextIndex;
+        }
+        if (safeTarget === st.currentIndex) return;
+        st.nextIndex = safeTarget;
+        st.phase = 'morph';
+        st.phaseStart = performance.now();
+        setActiveIdx(safeTarget);
+      }, []);
+
+      useEffect(() => {
+        let cancelled = false;
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        const ctx = canvas.getContext('2d');
+
+        const PARTICLE_COUNT = 2400;
+        const LOGO_MAX_W = 128;
+        const LOGO_MAX_H = 108;
+
+        const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // Load a single image safely
+        const loadImage = (src) => new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+
+        // Sample image pixels into normalized PARTICLE_COUNT points
+        const sampleLogo = (img) => {
+          const scale = Math.min(LOGO_MAX_W / img.width, LOGO_MAX_H / img.height);
+          const drawW = img.width * scale;
+          const drawH = img.height * scale;
+          const drawX = (width - drawW) / 2;
+          const drawY = (height - drawH) / 2;
+
+          const off = document.createElement('canvas');
+          const sampleScale = 1.5;
+          const sw = Math.max(1, Math.round(drawW * sampleScale));
+          const sh = Math.max(1, Math.round(drawH * sampleScale));
+          off.width = sw;
+          off.height = sh;
+          const octx = off.getContext('2d', { willReadFrequently: true });
+          octx.clearRect(0, 0, sw, sh);
+          octx.drawImage(img, 0, 0, sw, sh);
+
+          const imgData = octx.getImageData(0, 0, sw, sh).data;
+          const rawPoints = [];
+          const step = 2;
+
+          for (let y = 0; y < sh; y += step) {
+            for (let x = 0; x < sw; x += step) {
+              const i = (y * sw + x) * 4;
+              const a = imgData[i + 3];
+              if (a > 42) {
+                rawPoints.push({
+                  x: drawX + x / sampleScale,
+                  y: drawY + y / sampleScale,
+                  r: imgData[i],
+                  g: imgData[i + 1],
+                  b: imgData[i + 2],
+                  a: a / 255
+                });
+              }
+            }
+          }
+
+          // Deterministic Fisher-Yates shuffle for uniform density
+          for (let i = rawPoints.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = rawPoints[i];
+            rawPoints[i] = rawPoints[j];
+            rawPoints[j] = tmp;
+          }
+
+          const points = [];
+          if (rawPoints.length === 0) {
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+              points.push({ x: width / 2, y: height / 2, r: 164, g: 15, b: 22, a: 1 });
+            }
+          } else if (rawPoints.length >= PARTICLE_COUNT) {
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+              points.push(rawPoints[i]);
+            }
+          } else {
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+              const p = rawPoints[i % rawPoints.length];
+              points.push({
+                x: p.x + (Math.random() - 0.5) * 1.2,
+                y: p.y + (Math.random() - 0.5) * 1.2,
+                r: p.r,
+                g: p.g,
+                b: p.b,
+                a: p.a
+              });
+            }
+          }
+
+          // Sort roughly left-to-right with organic noise for sand-wind wave dissolve
+          points.sort((a, b) => (a.x + a.y * 0.28 + Math.sin(a.y) * 9) - (b.x + b.y * 0.28 + Math.sin(b.y) * 9));
+
+          return { img, drawX, drawY, drawW, drawH, points };
+        };
+
+        // Pre-generate particle physics attributes
+        const initParticles = () => {
+          const list = [];
+          for (let i = 0; i < PARTICLE_COUNT; i++) {
+            const normIdx = i / PARTICLE_COUNT;
+            list.push({
+              // Left-to-right staggered sand lift-off with slight randomness
+              delay: Math.min(0.34, Math.max(0, normIdx * 0.28 + (Math.random() - 0.5) * 0.08)),
+              driftX: 14 + Math.random() * 52, // Wind blows sand gently rightward within canvas bounds
+              driftY: (Math.random() - 0.52) * 44, // Organic vertical sand spread without clipping
+              swirlAmp: 4 + Math.random() * 9,
+              swirlFreq: 2.2 + Math.random() * 3.2,
+              phase: Math.random() * Math.PI * 2,
+              size: 1.25 + Math.random() * 1.25,
+              goldSpark: Math.random() < 0.16 // 16% subtle Kyung Hee gold shimmer in flight
+            });
+          }
+          return list;
+        };
+
+        const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+        const renderFrame = (now) => {
+          const st = stateRef.current;
+          if (cancelled) return;
+          if (st.paused || st.loadedLogos.length === 0) {
+            st.rafId = requestAnimationFrame(renderFrame);
+            return;
+          }
+
+          ctx.save();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, width, height);
+
+          const curLogo = st.loadedLogos[st.currentIndex];
+          const nxtLogo = st.loadedLogos[st.nextIndex % st.loadedLogos.length];
+          const elapsed = now - st.phaseStart;
+
+          if (st.loadedLogos.length === 1) {
+            ctx.globalAlpha = 1;
+            ctx.drawImage(curLogo.img, curLogo.drawX, curLogo.drawY, curLogo.drawW, curLogo.drawH);
+            ctx.restore();
+            return;
+          }
+
+          if (st.phase === 'hold') {
+            ctx.globalAlpha = 1;
+            ctx.drawImage(curLogo.img, curLogo.drawX, curLogo.drawY, curLogo.drawW, curLogo.drawH);
+
+            if (elapsed >= st.holdDuration) {
+              st.phase = 'morph';
+              st.phaseStart = now;
+              st.nextIndex = (st.currentIndex + 1) % st.loadedLogos.length;
+              setActiveIdx(st.nextIndex);
+            }
+          } else {
+            const p = Math.min(elapsed / st.morphDuration, 1);
+
+            if (reducedMotion) {
+              ctx.globalAlpha = 1 - p;
+              ctx.drawImage(curLogo.img, curLogo.drawX, curLogo.drawY, curLogo.drawW, curLogo.drawH);
+              ctx.globalAlpha = p;
+              ctx.drawImage(nxtLogo.img, nxtLogo.drawX, nxtLogo.drawY, nxtLogo.drawW, nxtLogo.drawH);
+            } else {
+              // Seamless crossfade between crisp source image -> sand particles -> crisp target image
+              const srcImgAlpha = p < 0.14 ? 1 - p / 0.14 : 0;
+              const dstImgAlpha = p > 0.84 ? (p - 0.84) / 0.16 : 0;
+              const particleGlobalAlpha =
+                p < 0.08 ? p / 0.08 :
+                p > 0.90 ? (1 - p) / 0.10 : 1;
+
+              if (srcImgAlpha > 0.01) {
+                ctx.globalAlpha = srcImgAlpha;
+                ctx.drawImage(curLogo.img, curLogo.drawX, curLogo.drawY, curLogo.drawW, curLogo.drawH);
+              }
+
+              if (particleGlobalAlpha > 0.01) {
+                const srcPts = curLogo.points;
+                const dstPts = nxtLogo.points;
+                const parts = st.particles;
+                const span = 0.66; // active window per particle (1 - max delay)
+
+                for (let i = 0; i < PARTICLE_COUNT; i++) {
+                  const pt = parts[i];
+                  const localRaw = (p - pt.delay) / span;
+                  const localT = localRaw <= 0 ? 0 : localRaw >= 1 ? 1 : localRaw;
+
+                  const s = srcPts[i];
+                  const d = dstPts[i];
+
+                  const moveT = easeInOutCubic(localT);
+                  const scatter = Math.pow(Math.sin(localT * Math.PI), 1.25);
+
+                  const swirlX = Math.cos(localT * pt.swirlFreq * Math.PI + pt.phase) * pt.swirlAmp * scatter;
+                  const swirlY = Math.sin(localT * pt.swirlFreq * Math.PI + pt.phase) * pt.swirlAmp * scatter;
+
+                  const x = s.x + (d.x - s.x) * moveT + pt.driftX * scatter + swirlX;
+                  const y = s.y + (d.y - s.y) * moveT + pt.driftY * scatter + swirlY;
+
+                  let r = s.r + (d.r - s.r) * moveT;
+                  let g = s.g + (d.g - s.g) * moveT;
+                  let b = s.b + (d.b - s.b) * moveT;
+
+                  // Subtle Kyung Hee Gold (#C0A353) shimmer while sand grains float mid-air
+                  if (pt.goldSpark && scatter > 0.25) {
+                    const goldMix = scatter * 0.65;
+                    r = r + (192 - r) * goldMix;
+                    g = g + (163 - g) * goldMix;
+                    b = b + (83 - b) * goldMix;
+                  }
+
+                  const baseAlpha = s.a + (d.a - s.a) * moveT;
+                  const grainAlpha = baseAlpha * particleGlobalAlpha * (1 - scatter * 0.22);
+                  const grainSize = pt.size * (1 - scatter * 0.24);
+
+                  ctx.fillStyle = `rgba(${r | 0},${g | 0},${b | 0},${grainAlpha.toFixed(2)})`;
+                  ctx.fillRect(x - grainSize * 0.5, y - grainSize * 0.5, grainSize, grainSize);
+                }
+              }
+
+              if (dstImgAlpha > 0.01) {
+                ctx.globalAlpha = dstImgAlpha;
+                ctx.drawImage(nxtLogo.img, nxtLogo.drawX, nxtLogo.drawY, nxtLogo.drawW, nxtLogo.drawH);
+              }
+            }
+
+            if (p >= 1) {
+              st.currentIndex = st.nextIndex;
+              st.nextIndex = (st.currentIndex + 1) % st.loadedLogos.length;
+              st.phase = 'hold';
+              st.phaseStart = now;
+            }
+          }
+
+          ctx.restore();
+          st.rafId = requestAnimationFrame(renderFrame);
+        };
+
+        (async () => {
+          const imgs = await Promise.all(logos.map((l) => loadImage(l.src)));
+          if (cancelled) return;
+
+          const validImgs = imgs.filter(Boolean);
+          if (validImgs.length === 0) {
+            // Fallback to existing header logo if /logos/ files aren't copied yet
+            const fallbackImg = await loadImage('/khu-logo.png');
+            if (cancelled) return;
+            if (fallbackImg) {
+              stateRef.current.loadedLogos = [sampleLogo(fallbackImg)];
+              setTotalLoaded(1);
+            }
+          } else {
+            stateRef.current.loadedLogos = validImgs.map((img) => sampleLogo(img));
+            setTotalLoaded(validImgs.length);
+          }
+
+          stateRef.current.particles = initParticles();
+          stateRef.current.currentIndex = 0;
+          stateRef.current.nextIndex = Math.min(1, stateRef.current.loadedLogos.length - 1);
+          stateRef.current.phase = 'hold';
+          stateRef.current.phaseStart = performance.now();
+          setActiveIdx(0);
+
+          stateRef.current.rafId = requestAnimationFrame(renderFrame);
+        })();
+
+        const onVisChange = () => {
+          stateRef.current.paused = document.hidden;
+          if (!document.hidden) {
+            stateRef.current.phaseStart = performance.now();
+          }
+        };
+        document.addEventListener('visibilitychange', onVisChange);
+
+        return () => {
+          cancelled = true;
+          document.removeEventListener('visibilitychange', onVisChange);
+          if (stateRef.current.rafId) cancelAnimationFrame(stateRef.current.rafId);
+        };
+      }, [logos, width, height]);
+
+      return (
+        <div
+          className="relative flex flex-col items-center select-none animate-text-reveal"
+          style={{ animationDelay: '220ms' }}
+        >
+          {/* Ambient soft Kyung Hee Gold & Blue halo behind emblem */}
+          <div
+            className="relative cursor-pointer group"
+            onClick={() => triggerTransitionTo(activeIdx + 1)}
+            title={totalLoaded > 1 ? '클릭하여 다음 경희 엠블럼으로 모래 전환' : '경희대학교 엠블럼'}
+            style={{ width, height }}
+          >
+            <div
+              className="absolute inset-4 rounded-full pointer-events-none opacity-70 group-hover:opacity-100 transition-opacity duration-500"
+              style={{
+                background: 'radial-gradient(circle, rgba(192,163,83,0.16) 0%, rgba(13,50,111,0.06) 52%, transparent 74%)'
+              }}
+            ></div>
+            <canvas
+              ref={canvasRef}
+              style={{ width, height }}
+              className="relative z-10 block"
+            />
+          </div>
+
+          {/* Minimal Emblem Loop Indicators */}
+          {totalLoaded > 1 && (
+            <div className="flex items-center space-x-1.5 -mt-1.5 z-10">
+              {Array.from({ length: totalLoaded }).map((_, i) => (
+                <button
+                  key={i}
+                  onClick={() => triggerTransitionTo(i)}
+                  aria-label={`엠블럼 ${i + 1} 보기`}
+                  className={`h-1.5 rounded-pill transition-all duration-300 ${
+                    activeIdx === i
+                      ? 'w-5 bg-khu-red'
+                      : 'w-1.5 bg-khu-silver/65 hover:bg-khu-blue/60'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    };
+
     // --- ICONS ---
     const IconClose = () => (
       <svg className="w-5 h-5 text-khu-gray hover:text-khu-red transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -687,28 +1056,51 @@
       const loadData = async (forceRefresh = false) => {
         if (forceRefresh) setSyncing(true);
         try {
-          const url = forceRefresh ? '/api/data?refresh=true' : '/api/data';
-          const res = await fetch(url);
+          const ts = Date.now();
+          const url = forceRefresh ? `/api/data?refresh=true&_t=${ts}` : `/api/data?_t=${ts}`;
+          const res = await fetch(url, { cache: 'no-store' });
           if (res.ok) {
             const json = await res.json();
             if (json && json.tasks) {
               setData(json);
               setMotionCycle((c) => c + 1);
               if (forceRefresh) {
-                showToast(json.source === 'live-notion-api' ? '⚡ 노션 실시간 데이터와 동기화되었습니다!' : '✅ 최신 데이터가 갱신되었습니다.');
+                showToast(
+                  json.source === 'live-notion-api'
+                    ? '⚡ 노션 실시간 데이터와 동기화되었습니다!'
+                    : '⚠️ 스냅샷 모드입니다. Vercel/서버의 NOTION_API_KEY 설정을 확인하세요.'
+                );
               }
             }
           } else {
-            const staticRes = await fetch('/data/dashboard-data.json');
+            let apiErrMsg = `API 응답 오류 (HTTP ${res.status})`;
+            try {
+              const errJson = await res.json();
+              if (errJson?.liveError) apiErrMsg = errJson.liveError;
+            } catch (e) {}
+            const staticRes = await fetch(`/data/dashboard-data.json?_t=${ts}`, { cache: 'no-store' });
             const staticJson = await staticRes.json();
-            setData(staticJson);
+            setData({
+              ...staticJson,
+              source: 'local-snapshot',
+              liveConfigured: false,
+              liveError: apiErrMsg
+            });
             setMotionCycle((c) => c + 1);
+            if (forceRefresh) {
+              showToast('⚠️ 실시간 API 호출 실패 — 로컬 스냅샷으로 표시됩니다.');
+            }
           }
         } catch (err) {
           try {
-            const staticRes = await fetch('/data/dashboard-data.json');
+            const staticRes = await fetch(`/data/dashboard-data.json?_t=${Date.now()}`, { cache: 'no-store' });
             const staticJson = await staticRes.json();
-            setData(staticJson);
+            setData({
+              ...staticJson,
+              source: 'local-snapshot',
+              liveConfigured: false,
+              liveError: err?.message || 'API 서버에 연결할 수 없습니다.'
+            });
             setMotionCycle((c) => c + 1);
           } catch (e) {}
         } finally {
@@ -721,7 +1113,7 @@
         loadData(false);
       }, []);
 
-      const isLive = data.source === 'live-notion-api' || data.liveConfigured;
+      const isLive = data.source === 'live-notion-api';
 
       // Sorted Departments based on user's exact specification:
       // 전체, 교무팀, 학사지원팀, 연구진흥팀, 산학협력단, 일반대학원, 입학처, 미래인재센터, 교수학습개발원
@@ -873,44 +1265,51 @@
             {/* ============================================================ */}
             <section id="overview" className="space-y-7 scroll-mt-24">
 
-              {/* Hero Title Block with Presentation Kinetic Motion */}
-              <div className="space-y-3">
-                <div
-                  className="inline-flex items-center space-x-2 text-xs font-semibold text-khu-gray tracking-wide animate-text-reveal"
-                  style={{ animationDelay: '60ms' }}
-                >
-                  <span className="text-khu-red font-bold">KYUNG HEE UNIVERSITY</span>
-                  <span className="text-khu-silver">·</span>
-                  <span>학무부총장(서울) 생성과제 관리</span>
-                  {isLive && (
-                    <span className="px-2.5 py-0.5 rounded-pill bg-khu-gold-soft text-khu-gold-dark text-[10px] font-bold border border-khu-gold/45 tracking-wider">
-                      LIVE SYNC
+              {/* Hero Title Block (Left) + Sand Particle Morphing Emblems (Right) */}
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 lg:gap-8">
+                <div className="space-y-3 min-w-0 flex-1">
+                  <div
+                    className="inline-flex items-center space-x-2 text-xs font-semibold text-khu-gray tracking-wide animate-text-reveal"
+                    style={{ animationDelay: '60ms' }}
+                  >
+                    <span className="text-khu-red font-bold">KYUNG HEE UNIVERSITY</span>
+                    <span className="text-khu-silver">·</span>
+                    <span>학무부총장(서울) 생성과제 관리</span>
+                    {isLive && (
+                      <span className="px-2.5 py-0.5 rounded-pill bg-khu-gold-soft text-khu-gold-dark text-[10px] font-bold border border-khu-gold/45 tracking-wider">
+                        LIVE SYNC
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <h1
+                      className="text-3xl sm:text-4xl md:text-[46px] font-extrabold tracking-tight text-khu-blue leading-tight animate-text-reveal"
+                      style={{ animationDelay: '150ms' }}
+                    >
+                      부서별 연간 업무추진 현황
+                    </h1>
+                    <span
+                      className="inline-flex items-center px-4 py-1.5 rounded-pill bg-gradient-to-r from-khu-red to-khu-red-bar text-white text-xl sm:text-2xl md:text-3xl font-bold tracking-tight shadow-md border border-khu-gold/40 animate-badge-pop"
+                      style={{ animationDelay: '280ms' }}
+                    >
+                      모니터링
                     </span>
-                  )}
+                  </div>
+
+                  {/* Single Line Description */}
+                  <p
+                    className="text-khu-gray text-sm font-normal truncate max-w-full animate-text-reveal"
+                    style={{ animationDelay: '340ms' }}
+                  >
+                    최신현황 연결과제에 값이 등록된 주요 실행과제를 대상으로 전체 평균 진행률과 부서별·상위과제별 달성률을 종합 분석합니다.
+                  </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                  <h1
-                    className="text-3xl sm:text-4xl md:text-[46px] font-extrabold tracking-tight text-khu-blue leading-tight animate-text-reveal"
-                    style={{ animationDelay: '150ms' }}
-                  >
-                    부서별 연간 업무추진 현황
-                  </h1>
-                  <span
-                    className="inline-flex items-center px-4 py-1.5 rounded-pill bg-gradient-to-r from-khu-red to-khu-red-bar text-white text-xl sm:text-2xl md:text-3xl font-bold tracking-tight shadow-md border border-khu-gold/40 animate-badge-pop"
-                    style={{ animationDelay: '280ms' }}
-                  >
-                    모니터링
-                  </span>
+                {/* Right: 5 Kyung Hee Emblems Sand Dissolve & Morph Loop */}
+                <div className="flex-shrink-0 flex justify-center lg:justify-end">
+                  <SandMorphLogos />
                 </div>
-
-                {/* Single Line Description */}
-                <p
-                  className="text-khu-gray text-sm font-normal truncate max-w-full animate-text-reveal"
-                  style={{ animationDelay: '340ms' }}
-                >
-                  최신현황 연결과제에 값이 등록된 주요 실행과제를 대상으로 전체 평균 진행률과 부서별·상위과제별 달성률을 종합 분석합니다.
-                </p>
               </div>
 
               {/* KPI Metric Cards Grid (Presentation Deck Entrance + Count-Up) */}
@@ -1612,9 +2011,14 @@
                 </div>
 
                 <div className="p-6 overflow-y-auto space-y-4 text-xs text-ink-soft leading-relaxed">
-                  <div className="p-4 rounded-btn bg-khu-blue-soft/60 space-y-1 border border-khu-blue/15 animate-modal-item" style={{ animationDelay: '160ms' }}>
+                  <div className="p-4 rounded-btn bg-khu-blue-soft/60 space-y-1.5 border border-khu-blue/15 animate-modal-item" style={{ animationDelay: '160ms' }}>
                     <span className="font-bold text-khu-blue block">현재 상태: {isLive ? '⚡ 실시간 연동 활성화' : '📁 로컬 스냅샷 모드'}</span>
-                    <p className="text-khu-gray">{isLive ? '노션 API와 실시간으로 통신하여 최신 데이터가 반영되고 있습니다.' : 'Notion MCP로 추출한 안정적인 스냅샷 데이터셋이 로드되어 있습니다.'}</p>
+                    <p className="text-khu-gray">{isLive ? '노션 API와 실시간으로 통신하여 최신 데이터가 반영되고 있습니다.' : '실시간 API 연동이 비활성화되어 스냅샷 데이터셋이 로드되어 있습니다.'}</p>
+                    {!isLive && data.liveError && (
+                      <p className="text-khu-red font-semibold pt-1 border-t border-khu-red/15">
+                        원인: {data.liveError}
+                      </p>
+                    )}
                   </div>
 
                   <div className="space-y-2 animate-modal-item" style={{ animationDelay: '240ms' }}>
