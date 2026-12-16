@@ -987,27 +987,10 @@
     };
 
     // --- SMART REPORT TEXT FORMATTER (PRESERVES NOTION LINE BREAKS & SPLITS LONG BLOCKS) ---
-    const formatReportLines = (text) => {
-      if (!text || typeof text !== 'string') return [];
-      const trimmed = text.trim();
-      if (!trimmed) return [];
+    const LEADING_BULLET_RE = /^([-•·▪▸*○●■□ㅇ–—])\s+/;
 
-      // 1. Respect explicit line breaks authored in Notion first
-      const rawLines = trimmed
-        .replace(/\r\n/g, '\n')
-        .split('\n')
-        .map(line => line.trim())
-        .filter(Boolean);
-
-      if (rawLines.length > 1) {
-        return rawLines
-          .map(line => line.replace(/^[-•·▪▸*]\s+/, '').trim())
-          .filter(Boolean);
-      }
-
-      // 2. For single-block text without newlines, split cleanly at sentence/item boundaries
-      //    while preserving dates (e.g., 2026.11.09., 10.30.) and decimal numbers (e.g., 165.17)
-      const single = rawLines[0]
+    const splitReportSentences = (line) => {
+      return line
         .replace(/;\s+/g, '\n')
         .replace(
           /(완료함|진행함|추진함|예정임|마련함|확보함|구축함|시행함|개최함|작성함|수립함|검토함|분석함|정리함|달성함|발표함|참석함|운영함|실시함|완료됨|진행됨|추진됨|예정됨|중임|있음|없음)\s*,\s+(?=[가-힣A-Za-z0-9(\['"~])/g,
@@ -1016,12 +999,34 @@
         .replace(
           /([가-힣](?:\s*\([^)]*\))?)\.\s+(?=[가-힣A-Za-z0-9(\['"~])/g,
           '$1.\n'
-        );
-
-      return single
+        )
         .split('\n')
-        .map(line => line.replace(/^[-•·▪▸*]\s+/, '').trim())
+        .map(s => s.replace(LEADING_BULLET_RE, '').trim())
         .filter(Boolean);
+    };
+
+    const formatReportLines = (text) => {
+      if (!text || typeof text !== 'string') return [];
+      const trimmed = text.trim();
+      if (!trimmed) return [];
+
+      // 1. Normalize line breaks (including any literal <br> tags) and respect Notion newlines first
+      const rawLines = trimmed
+        .replace(/\r\n/g, '\n')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .split('\n')
+        .map(line => line.trim())
+        .filter(Boolean);
+
+      const result = [];
+      rawLines.forEach((rawLine) => {
+        const cleaned = rawLine.replace(LEADING_BULLET_RE, '').trim();
+        if (!cleaned) return;
+        const parts = splitReportSentences(cleaned);
+        parts.forEach((p) => result.push(p));
+      });
+
+      return result;
     };
 
     const FormattedReportText = ({ text, tone = 'default' }) => {
@@ -1032,6 +1037,14 @@
         tone === 'accent' ? 'bg-khu-red' :
         tone === 'muted' ? 'bg-khu-gold-dark' :
         'bg-khu-blue/75';
+
+      if (lines.length === 1 && lines[0] === '미기재') {
+        return (
+          <p className="text-khu-silver italic leading-relaxed">
+            {lines[0]}
+          </p>
+        );
+      }
 
       if (lines.length === 1) {
         return (
@@ -1754,7 +1767,7 @@
                               {task.taskName}
                             </h3>
                             {task.summary && (
-                              <p className="text-xs text-khu-gray mt-2 line-clamp-2 leading-relaxed">
+                              <p className="text-xs text-khu-gray mt-2 line-clamp-2 leading-relaxed whitespace-pre-line">
                                 {task.summary}
                               </p>
                             )}
@@ -1801,7 +1814,7 @@
                         </div>
 
                         {task.summary ? (
-                          <p className="text-xs text-khu-gray mt-3 line-clamp-3 leading-relaxed">
+                          <p className="text-xs text-khu-gray mt-3 line-clamp-3 leading-relaxed whitespace-pre-line">
                             {task.summary}
                           </p>
                         ) : (
@@ -2031,7 +2044,7 @@
                         </div>
 
                         {task.summary && (
-                          <p className="text-xs text-khu-gray mt-3 line-clamp-3 leading-relaxed">
+                          <p className="text-xs text-khu-gray mt-3 line-clamp-3 leading-relaxed whitespace-pre-line">
                             {task.summary}
                           </p>
                         )}
@@ -2158,7 +2171,7 @@
                         {task.taskName}
                       </h4>
                       {task.summary && (
-                        <p className="text-xs text-khu-gray mt-1 line-clamp-2 leading-relaxed">
+                        <p className="text-xs text-khu-gray mt-1 line-clamp-2 leading-relaxed whitespace-pre-line">
                           {task.summary}
                         </p>
                       )}
