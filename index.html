@@ -986,6 +986,73 @@
       );
     };
 
+    // --- SMART REPORT TEXT FORMATTER (PRESERVES NOTION LINE BREAKS & SPLITS LONG BLOCKS) ---
+    const formatReportLines = (text) => {
+      if (!text || typeof text !== 'string') return [];
+      const trimmed = text.trim();
+      if (!trimmed) return [];
+
+      // 1. Respect explicit line breaks authored in Notion first
+      const rawLines = trimmed
+        .replace(/\r\n/g, '\n')
+        .split('\n')
+        .map(line => line.trim())
+        .filter(Boolean);
+
+      if (rawLines.length > 1) {
+        return rawLines
+          .map(line => line.replace(/^[-•·▪▸*]\s+/, '').trim())
+          .filter(Boolean);
+      }
+
+      // 2. For single-block text without newlines, split cleanly at sentence/item boundaries
+      //    while preserving dates (e.g., 2026.11.09., 10.30.) and decimal numbers (e.g., 165.17)
+      const single = rawLines[0]
+        .replace(/;\s+/g, '\n')
+        .replace(
+          /(완료함|진행함|추진함|예정임|마련함|확보함|구축함|시행함|개최함|작성함|수립함|검토함|분석함|정리함|달성함|발표함|참석함|운영함|실시함|완료됨|진행됨|추진됨|예정됨|중임|있음|없음)\s*,\s+(?=[가-힣A-Za-z0-9(\['"~])/g,
+          '$1\n'
+        )
+        .replace(
+          /([가-힣](?:\s*\([^)]*\))?)\.\s+(?=[가-힣A-Za-z0-9(\['"~])/g,
+          '$1.\n'
+        );
+
+      return single
+        .split('\n')
+        .map(line => line.replace(/^[-•·▪▸*]\s+/, '').trim())
+        .filter(Boolean);
+    };
+
+    const FormattedReportText = ({ text, tone = 'default' }) => {
+      const lines = useMemo(() => formatReportLines(text), [text]);
+      if (lines.length === 0) return null;
+
+      const dotColor =
+        tone === 'accent' ? 'bg-khu-red' :
+        tone === 'muted' ? 'bg-khu-gold-dark' :
+        'bg-khu-blue/75';
+
+      if (lines.length === 1) {
+        return (
+          <p className="whitespace-pre-line break-keep leading-relaxed">
+            {lines[0]}
+          </p>
+        );
+      }
+
+      return (
+        <ul className="space-y-2.5">
+          {lines.map((line, idx) => (
+            <li key={idx} className="flex items-start gap-2.5 leading-relaxed break-keep">
+              <span className={`w-1.5 h-1.5 rounded-full ${dotColor} mt-[9px] flex-shrink-0`}></span>
+              <span className="whitespace-pre-line flex-1">{line}</span>
+            </li>
+          ))}
+        </ul>
+      );
+    };
+
     // --- KHU STATUS BADGE ---
     const StatusBadge = ({ tier }) => {
       if (tier === '양호') {
@@ -2197,8 +2264,8 @@
                   {detailModalTask.summary && (
                     <div className="space-y-1.5 animate-modal-item" style={{ animationDelay: '270ms' }}>
                       <h4 className="text-xs uppercase tracking-wider text-khu-blue font-bold">핵심요약</h4>
-                      <div className="p-4 rounded-btn bg-surface border border-khu-silver/40 text-sm text-ink leading-relaxed">
-                        {detailModalTask.summary}
+                      <div className="p-4 rounded-btn bg-surface border border-khu-silver/40 text-sm text-ink">
+                        <FormattedReportText text={detailModalTask.summary} tone="default" />
                       </div>
                     </div>
                   )}
@@ -2207,8 +2274,8 @@
                   {detailModalTask.achievements && (
                     <div className="space-y-1.5 animate-modal-item" style={{ animationDelay: '320ms' }}>
                       <h4 className="text-xs uppercase tracking-wider text-khu-blue font-bold">주요실적</h4>
-                      <div className="p-4 rounded-btn bg-surface border border-khu-silver/40 text-sm text-ink leading-relaxed">
-                        {detailModalTask.achievements}
+                      <div className="p-4 rounded-btn bg-surface border border-khu-silver/40 text-sm text-ink">
+                        <FormattedReportText text={detailModalTask.achievements} tone="default" />
                       </div>
                     </div>
                   )}
@@ -2217,8 +2284,8 @@
                   {detailModalTask.futurePlans && (
                     <div className="space-y-1.5 animate-modal-item" style={{ animationDelay: '370ms' }}>
                       <h4 className="text-xs uppercase tracking-wider text-khu-blue font-bold">향후계획</h4>
-                      <div className="p-4 rounded-btn bg-surface border border-khu-silver/40 text-sm text-ink-soft leading-relaxed">
-                        {detailModalTask.futurePlans}
+                      <div className="p-4 rounded-btn bg-surface border border-khu-silver/40 text-sm text-ink-soft">
+                        <FormattedReportText text={detailModalTask.futurePlans} tone="muted" />
                       </div>
                     </div>
                   )}
@@ -2228,12 +2295,12 @@
                     <div className="p-4 rounded-btn bg-khu-red-soft/75 border border-khu-red/25 space-y-2 animate-modal-item" style={{ animationDelay: '410ms' }}>
                       <span className="text-xs font-bold text-khu-red block">문제 / 위험요인 및 지원요청</span>
                       {detailModalTask.risks && (
-                        <p className="text-xs text-ink leading-relaxed">
+                        <p className="text-xs text-ink leading-relaxed whitespace-pre-line break-keep">
                           • 위험요인: {detailModalTask.risks}
                         </p>
                       )}
                       {detailModalTask.supportRequests && (
-                        <p className="text-xs text-ink leading-relaxed">
+                        <p className="text-xs text-ink leading-relaxed whitespace-pre-line break-keep">
                           • 지원요청: {detailModalTask.supportRequests}
                         </p>
                       )}
@@ -2243,7 +2310,7 @@
                   {detailModalTask.reviewMemo && (
                     <div className="space-y-1.5 animate-modal-item" style={{ animationDelay: '450ms' }}>
                       <h4 className="text-xs uppercase tracking-wider text-khu-gold-dark font-bold">검토메모</h4>
-                      <p className="text-xs text-ink-soft italic p-3.5 bg-khu-gold-soft/70 border border-khu-gold/35 rounded-btn">
+                      <p className="text-xs text-ink-soft italic p-3.5 bg-khu-gold-soft/70 border border-khu-gold/35 rounded-btn whitespace-pre-line break-keep">
                         {detailModalTask.reviewMemo}
                       </p>
                     </div>
