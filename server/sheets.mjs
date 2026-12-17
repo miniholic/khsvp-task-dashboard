@@ -1,23 +1,34 @@
+import crypto from 'crypto';
+
 /**
  * Google Sheets Live Data Fetcher & RFC-4180 CSV Parser
  * Target: 부총장 관할 영역별 지표 (고정과제 현황)
  * Spreadsheet ID: 1iBqiB7NgpUx2IicQ93HQDs5Ns8XX1NA5BXEhZcGpnHY
  * Sheet GID: 1115838130 ([Evaluation:고정과제])
  * Header: B8:L8, Data: B9:L+
+ *
+ * Supported Live Auth / Fetch Modes (in priority order):
+ * 1. Google Service Account (GOOGLE_SERVICE_ACCOUNT_JSON or GOOGLE_CLIENT_EMAIL + GOOGLE_PRIVATE_KEY) — private sheets
+ * 2. Custom Published CSV / Apps Script Web App URL (FIXED_TASKS_CSV_URL or FIXED_TASKS_APPS_SCRIPT_URL) — private or tab-published
+ * 3. Public Google Sheets CSV / GViz export ("링크가 있는 모든 사용자: 뷰어")
  */
 
 export const SHEET_CONFIG = {
   spreadsheetId: process.env.FIXED_TASKS_SHEET_ID || '1iBqiB7NgpUx2IicQ93HQDs5Ns8XX1NA5BXEhZcGpnHY',
   gid: process.env.FIXED_TASKS_SHEET_GID || '1115838130',
-  sheetName: '[Evaluation:고정과제]',
+  sheetName: process.env.FIXED_TASKS_SHEET_NAME || '[Evaluation:고정과제]',
 };
 
 export function getSheetCsvUrls(config = SHEET_CONFIG) {
   const { spreadsheetId, gid } = config;
-  return [
+  const customUrl = (process.env.FIXED_TASKS_CSV_URL || process.env.FIXED_TASKS_APPS_SCRIPT_URL || '').trim();
+  const urls = [];
+  if (customUrl) urls.push(customUrl);
+  urls.push(
     `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv&gid=${gid}`,
-    `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:csv&gid=${gid}`,
-  ];
+    `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:csv&gid=${gid}`
+  );
+  return urls;
 }
 
 export const DOMAIN_ORDER = ['전체', '서울', '국제', '의무', '대외', '기획'];
@@ -197,13 +208,12 @@ function computeStats(list) {
 }
 
 /**
- * Transform raw CSV text from [Evaluation:고정과제] into structured JSON
- * for the Fixed Tasks Status Dashboard.
+ * Transform 2D row array (from CSV parser, Google Sheets API v4, or Apps Script JSON)
+ * into structured JSON for the Fixed Tasks Status Dashboard.
  */
-export function transformFixedTasksCsv(csvText, meta = {}) {
-  const rows = parseCSV(csvText);
-  if (rows.length < 9) {
-    throw new Error(`시트 행 수가 부족합니다 (감지된 행: ${rows.length})`);
+export function transformFixedTasksRows(rows, meta = {}) {
+  if (!Array.isArray(rows) || rows.length < 9) {
+    throw new Error(`시트 행 수가 부족합니다 (감지된 행: ${rows?.length || 0})`);
   }
 
   // Locate header row (expected index 7 -> row 8: B8:L8)
@@ -436,12 +446,110 @@ export function transformFixedTasksCsv(csvText, meta = {}) {
 }
 
 /**
- * Fetch live CSV from public Google Sheets endpoint with GViz fallback.
+ * Transform raw CSV text from [Evaluation:고정과제] into structured JSON.
+ */
+export function transformFixedTasksCsv(csvText, meta = {}) {
+  const rows = parseCSV(csvText);
+  return transformFixedTasksRows(rows, meta);
+}
+
+function base64UrlEncode(input) {
+  const buf = Buffer.isBuffer(input) ? input : Buffer.from(String(input), 'utf8');
+  return buf.toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+function getServiceAccountCredentials() {
+  const rawJson = (process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '').trim();
+  if (rawJson) {
+    const parsed = JSON.parse(rawJson);
+    if (parsed.client_email && parsed.private_key) {
+      return {
+        clientEmail: parsed.client_email,
+        privateKey: String(parsed.private_key).replace(/\\n/g, '\n'),
+      };
+    }
+  }
+  const clientEmail = (process.env.GOOGLE_CLIENT_EMAIL || '').trim();
+  const privateKey = (process.env.GOOGLE_PRIVATE_KEY || '').trim().replace(/\\n/g, '\n');
+  if (clientEmail && privateKey) {
+    return { clientEmail, privateKey };
+  }
+  return null;
+}
+
+async function fetchViaServiceAccount(config, timeoutMs) {
+  const creds = getServiceAccountCredentials();
+  if (!creds) return null;
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const header = base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = base64UrlEncode(
+    JSON.stringify({
+      iss: creds.clientEmail,
+      scope: 'https://www.googleapis.com/auth/spreadsheets.readonly',
+      aud: 'https://oauth2.googleapis.com/token',
+      exp: nowSec + 3600,
+      iat: nowSec,
+    })
+  );
+  const signingInput = `${header}.${claim}`;
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(signingInput);
+  const signature = base64UrlEncode(signer.sign(creds.privateKey));
+  const assertion = `${signingInput}.${signature}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+        assertion,
+      }),
+      signal: controller.signal,
+    });
+    if (!tokenRes.ok) {
+      throw new Error(`Google OAuth 토큰 발급 실패 (HTTP ${tokenRes.status})`);
+    }
+    const tokenJson = await tokenRes.json();
+    const accessToken = tokenJson.access_token;
+    if (!accessToken) {
+      throw new Error('Google OAuth access_token이 반환되지 않았습니다.');
+    }
+
+    const range = encodeURIComponent(`'${config.sheetName}'!A1:CD120`);
+    const valuesUrl = `https://sheets.googleapis.com/v4/spreadsheets/${config.spreadsheetId}/values/${range}?valueRenderOption=FORMATTED_VALUE`;
+    const sheetRes = await fetch(valuesUrl, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: controller.signal,
+    });
+    if (!sheetRes.ok) {
+      throw new Error(`Google Sheets API v4 조회 실패 (HTTP ${sheetRes.status})`);
+    }
+    const sheetJson = await sheetRes.json();
+    return transformFixedTasksRows(sheetJson.values || [], { source: 'live-google-sheets' });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Fetch live fixed tasks data via Service Account (if configured),
+ * Published CSV / Apps Script URL (if configured), or public Google Sheets CSV/GViz.
  */
 export async function fetchLiveFixedTasksData(options = {}) {
   const timeoutMs = options.timeoutMs || 10000;
-  const urls = getSheetCsvUrls(options.config || SHEET_CONFIG);
-  let lastError = null;
+  const config = options.config || SHEET_CONFIG;
+
+  // 1. Private sheet via Google Service Account (if env vars are configured)
+  const saResult = await fetchViaServiceAccount(config, timeoutMs);
+  if (saResult) return saResult;
+
+  // 2. Published CSV / Apps Script URL / Public CSV / GViz endpoints
+  const urls = getSheetCsvUrls(config);
+  const errors = [];
 
   for (const url of urls) {
     const controller = new AbortController();
@@ -453,27 +561,41 @@ export async function fetchLiveFixedTasksData(options = {}) {
         signal: controller.signal,
         headers: {
           'User-Agent': 'KHU-Dashboard/2.0',
-          'Accept': 'text/csv,text/plain,*/*',
+          'Accept': 'application/json,text/csv,text/plain,*/*',
         },
       });
       clearTimeout(timer);
 
       if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          throw new Error(`시트 접근 권한 없음 (HTTP ${res.status}) — 시트가 비공개 상태입니다.`);
+        }
         throw new Error(`HTTP ${res.status} (${url})`);
       }
 
       const text = await res.text();
+      const trimmed = text.trim();
+
       // Guard against HTML login redirect pages when sheet is not publicly accessible
-      if (/^\s*<!doctype html/i.test(text) || /<html[\s>]/i.test(text.slice(0, 500))) {
-        throw new Error('Google Sheets가 공개 링크(링크가 있는 모든 사용자 보기 가능)로 설정되지 않았거나 로그인 페이지가 반환되었습니다.');
+      if (/^<!doctype html/i.test(trimmed) || /<html[\s>]/i.test(trimmed.slice(0, 500))) {
+        throw new Error('Google 로그인 페이지가 반환되었습니다 — 시트가 비공개 상태입니다.');
+      }
+
+      // Support JSON responses (e.g., Google Apps Script Web App returning { values: [[...]] } or [[...]])
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        const parsed = JSON.parse(trimmed);
+        const rows = Array.isArray(parsed) ? parsed : parsed?.values;
+        if (Array.isArray(rows)) {
+          return transformFixedTasksRows(rows, { source: 'live-google-sheets' });
+        }
       }
 
       return transformFixedTasksCsv(text, { source: 'live-google-sheets' });
     } catch (err) {
       clearTimeout(timer);
-      lastError = err;
+      errors.push(err?.message || String(err));
     }
   }
 
-  throw lastError || new Error('Google Sheets CSV를 가져오지 못했습니다.');
+  throw new Error(errors[0] || 'Google Sheets 데이터를 가져오지 못했습니다.');
 }
