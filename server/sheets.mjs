@@ -19,6 +19,10 @@ export const SHEET_CONFIG = {
   sheetName: process.env.FIXED_TASKS_SHEET_NAME || '[Evaluation:고정과제]',
 };
 
+export function getGoogleOAuthClientId() {
+  return (process.env.GOOGLE_OAUTH_CLIENT_ID || process.env.VITE_GOOGLE_OAUTH_CLIENT_ID || '').trim();
+}
+
 export function getSheetCsvUrls(config = SHEET_CONFIG) {
   const { spreadsheetId, gid } = config;
   const customUrl = (process.env.FIXED_TASKS_CSV_URL || process.env.FIXED_TASKS_APPS_SCRIPT_URL || '').trim();
@@ -536,12 +540,56 @@ async function fetchViaServiceAccount(config, timeoutMs) {
 }
 
 /**
- * Fetch live fixed tasks data via Service Account (if configured),
+ * Fetch live fixed tasks directly via a user-supplied Google OAuth2 access token
+ * (obtained in the browser via Google Identity Services with spreadsheets.readonly scope).
+ */
+export async function fetchViaOAuthToken(accessToken, config = SHEET_CONFIG, timeoutMs = 10000) {
+  const token = (accessToken || '').trim();
+  if (!token) return null;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const range = encodeURIComponent(`'${config.sheetName}'!A1:CD120`);
+    const valuesUrl = `https://sheets.googleapis.com/v4/spreadsheets/${config.spreadsheetId}/values/${range}?valueRenderOption=FORMATTED_VALUE`;
+    const sheetRes = await fetch(valuesUrl, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    });
+
+    if (sheetRes.status === 401) {
+      const err = new Error('Google 로그인 세션이 만료되었습니다. 다시 로그인해 주세요.');
+      err.code = 'GOOGLE_TOKEN_EXPIRED';
+      throw err;
+    }
+    if (sheetRes.status === 403) {
+      const err = new Error('로그인한 Google 계정에 해당 시트 열람 권한이 없습니다. 시트 접근 권한이 있는 @khu.ac.kr 계정으로 다시 로그인해 주세요.');
+      err.code = 'GOOGLE_ACCESS_DENIED';
+      throw err;
+    }
+    if (!sheetRes.ok) {
+      throw new Error(`Google Sheets API 조회 실패 (HTTP ${sheetRes.status})`);
+    }
+
+    const sheetJson = await sheetRes.json();
+    return transformFixedTasksRows(sheetJson.values || [], { source: 'live-google-sheets' });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Fetch live fixed tasks data via user OAuth token (if supplied), Service Account (if configured),
  * Published CSV / Apps Script URL (if configured), or public Google Sheets CSV/GViz.
  */
 export async function fetchLiveFixedTasksData(options = {}) {
   const timeoutMs = options.timeoutMs || 10000;
   const config = options.config || SHEET_CONFIG;
+
+  // 0. User-authenticated Google OAuth2 Bearer token (browser Google Sign-In popup)
+  if (options.accessToken) {
+    return await fetchViaOAuthToken(options.accessToken, config, timeoutMs);
+  }
 
   // 1. Private sheet via Google Service Account (if env vars are configured)
   const saResult = await fetchViaServiceAccount(config, timeoutMs);

@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { fetchLiveDashboardData } from './server/notion.mjs';
-import { fetchLiveFixedTasksData } from './server/sheets.mjs';
+import { fetchLiveFixedTasksData, getGoogleOAuthClientId } from './server/sheets.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -52,26 +52,39 @@ let cachedFixedTasks = null;
 let lastFixedTasksCacheTime = 0;
 const CACHE_TTL_MS = 60 * 1000;
 
-async function getFixedTasksData(forceRefresh = false) {
+async function getFixedTasksData(forceRefresh = false, accessToken = '') {
   const now = Date.now();
+  const googleOAuthClientId = getGoogleOAuthClientId();
 
-  if (!forceRefresh && cachedFixedTasks && (now - lastFixedTasksCacheTime < CACHE_TTL_MS)) {
-    return cachedFixedTasks;
+  if (!accessToken && !forceRefresh && cachedFixedTasks && (now - lastFixedTasksCacheTime < CACHE_TTL_MS)) {
+    return { ...cachedFixedTasks, googleOAuthClientId };
   }
 
   let liveError = null;
+  let errorCode = null;
   try {
-    const live = await fetchLiveFixedTasksData();
-    cachedFixedTasks = live;
-    lastFixedTasksCacheTime = now;
+    const live = await fetchLiveFixedTasksData({ accessToken: accessToken || undefined });
+    const enriched = {
+      ...live,
+      source: 'live-google-sheets',
+      authMode: accessToken ? 'google-oauth' : 'public-or-service',
+      liveConfigured: true,
+      googleOAuthClientId,
+    };
+
+    if (!accessToken) {
+      cachedFixedTasks = enriched;
+      lastFixedTasksCacheTime = now;
+    }
 
     // Persist to local JSON snapshot as fallback
     const dataPath = path.join(__dirname, 'public', 'data', 'fixed-tasks-data.json');
     fs.mkdirSync(path.dirname(dataPath), { recursive: true });
     fs.writeFileSync(dataPath, JSON.stringify(live, null, 2));
-    return live;
+    return enriched;
   } catch (err) {
     liveError = err?.message || 'Google Sheets live fetch failed';
+    errorCode = err?.code || null;
     console.error('⚠️ Google Sheets Live Fetch Error:', liveError);
     console.log('Falling back to fixed-tasks local snapshot...');
   }
@@ -81,10 +94,15 @@ async function getFixedTasksData(forceRefresh = false) {
     const raw = fs.readFileSync(fallbackPath, 'utf8');
     const parsed = JSON.parse(raw);
     parsed.source = 'local-snapshot';
+    parsed.authMode = accessToken ? 'google-oauth-failed' : 'anonymous';
     parsed.liveConfigured = true;
+    parsed.googleOAuthClientId = googleOAuthClientId;
     parsed.liveError = liveError;
-    cachedFixedTasks = parsed;
-    lastFixedTasksCacheTime = now;
+    parsed.errorCode = errorCode;
+    if (!accessToken) {
+      cachedFixedTasks = parsed;
+      lastFixedTasksCacheTime = now;
+    }
     return parsed;
   }
 
@@ -139,7 +157,7 @@ const server = http.createServer(async (req, res) => {
   // CORS headers
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
@@ -161,8 +179,10 @@ const server = http.createServer(async (req, res) => {
   // API: Fixed Tasks (Google Sheets Live + Snapshot Fallback)
   if (pathname === '/api/fixed-tasks' || pathname === '/data/fixed-tasks-data.json') {
     const forceRefresh = reqUrl.searchParams.get('refresh') === 'true';
+    const authHeader = req.headers.authorization || '';
+    const accessToken = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
     try {
-      const data = await getFixedTasksData(forceRefresh);
+      const data = await getFixedTasksData(forceRefresh, accessToken);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(data));
     } catch (err) {
