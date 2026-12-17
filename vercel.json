@@ -1,12 +1,7 @@
 {
-  "version": 2,
-  "name": "notion-meeting-dashboard",
-  "cleanUrls": true,
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
-    { "source": "/data/(.*)", "destination": "/public/data/$1" },
-    { "source": "/logos/(.*)", "destination": "/public/logos/$1" },
-    { "source": "/khu-logo.png", "destination": "/public/khu-logo.png" },
-    { "source": "/((?!api/|data/|logos/|khu-logo\\.png).*)", "destination": "/index.html" }
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
