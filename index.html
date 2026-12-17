@@ -1429,7 +1429,7 @@
     };
 
     // --- CHART.JS 1: DOMAIN ACHIEVEMENT COMPARISON CHART (COLUMN / RADAR / POLAR) ---
-    const DomainComparisonChart = ({ domains = [], chartType = 'column', selectedDomain = '전체', onSelectDomain }) => {
+    const DomainComparisonChart = ({ domains = [], chartType = 'radar', selectedDomain = '전체', onSelectDomain }) => {
       const canvasRef = useRef(null);
       const chartInstanceRef = useRef(null);
 
@@ -2156,7 +2156,7 @@
       const [selectedDomain, setSelectedDomain] = useState('전체');
       const [selectedType, setSelectedType] = useState('전체');
       const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
-      const [domainChartType, setDomainChartType] = useState('column'); // 'column' | 'radar' | 'polar'
+      const [domainChartType, setDomainChartType] = useState('radar'); // 'radar' | 'column' | 'polar'
       const [searchQuery, setSearchQuery] = useState('');
       const [sortBy, setSortBy] = useState('default'); // 'default' | 'rate-desc' | 'rate-asc' | 'name'
       const [hideUnrated, setHideUnrated] = useState(false);
@@ -2632,18 +2632,8 @@
                   </p>
                 </div>
 
-                {/* Column / Radar / Polar Toggle */}
+                {/* Radar / Column / Polar Toggle */}
                 <div className="inline-flex items-center p-0.5 rounded-btn bg-surface-subtle border border-khu-silver/40 flex-shrink-0">
-                  <button
-                    onClick={() => setDomainChartType('column')}
-                    className={`inline-flex items-center px-2 py-1 rounded-btn text-[11px] font-semibold transition-all ${
-                      domainChartType === 'column'
-                        ? 'bg-khu-blue text-white shadow-sm'
-                        : 'text-khu-gray hover:text-khu-blue'
-                    }`}
-                  >
-                    <IconColumn /> 세로막대
-                  </button>
                   <button
                     onClick={() => setDomainChartType('radar')}
                     className={`inline-flex items-center px-2 py-1 rounded-btn text-[11px] font-semibold transition-all ${
@@ -2653,6 +2643,16 @@
                     }`}
                   >
                     <IconRadar /> 레이더
+                  </button>
+                  <button
+                    onClick={() => setDomainChartType('column')}
+                    className={`inline-flex items-center px-2 py-1 rounded-btn text-[11px] font-semibold transition-all ${
+                      domainChartType === 'column'
+                        ? 'bg-khu-blue text-white shadow-sm'
+                        : 'text-khu-gray hover:text-khu-blue'
+                    }`}
+                  >
+                    <IconColumn /> 세로막대
                   </button>
                   <button
                     onClick={() => setDomainChartType('polar')}
