@@ -19,6 +19,10 @@
   <!-- Babel Standalone -->
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
+  <!-- Chart.js 4.x & GSAP 3.x (Motion Graphics & Executive Analytics) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
+
   <script>
     tailwind.config = {
       theme: {
@@ -365,6 +369,36 @@
       transform: translateY(-4px);
     }
 
+    /* 10. GSAP 3D PAGE FLIP STAGE (생성과제 ↔ 고정과제) */
+    .page-flip-perspective {
+      perspective: 2200px;
+      perspective-origin: 50% 42vh;
+      position: relative;
+      overflow-x: clip;
+    }
+    .page-flip-surface {
+      backface-visibility: hidden;
+    }
+    .page-flip-surface.is-flipping {
+      transform-style: preserve-3d;
+      will-change: transform, opacity;
+    }
+    .page-flip-sheen {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 45;
+      opacity: 0;
+      background: linear-gradient(
+        108deg,
+        transparent 28%,
+        rgba(192, 163, 83, 0.14) 46%,
+        rgba(255, 255, 255, 0.42) 52%,
+        rgba(13, 50, 111, 0.08) 59%,
+        transparent 74%
+      );
+    }
+
     /* Respect reduced motion preferences */
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
@@ -447,7 +481,7 @@
     };
 
     // --- SCROLL REVEAL HOOK ---
-    const useScrollReveal = (threshold = 0.06) => {
+    const useScrollReveal = (threshold = 0.06, triggerKey = null) => {
       const ref = useRef(null);
       const [visible, setVisible] = useState(false);
 
@@ -474,17 +508,17 @@
 
         observer.observe(node);
         // Safety fallback so section never stays hidden
-        const fallback = setTimeout(() => setVisible(true), 1200);
+        const fallback = setTimeout(() => setVisible(true), 600);
         return () => {
           observer.disconnect();
           clearTimeout(fallback);
         };
-      }, [threshold]);
+      }, [threshold, triggerKey]);
 
       return [ref, visible];
     };
 
-    // --- 3D CARD FLIP MODAL SHELL ---
+    // --- 3D CARD FLIP MODAL SHELL (PORTALED TO DOCUMENT.BODY) ---
     const FlipModal = ({ isOpen, onClose, maxWidthClass = 'max-w-2xl', zIndexClass = 'z-50', children }) => {
       const [closing, setClosing] = useState(false);
 
@@ -508,7 +542,7 @@
 
       if (!isOpen) return null;
 
-      return (
+      const modalNode = (
         <div
           className={`fixed inset-0 ${zIndexClass} flex items-center justify-center p-4 bg-[#0D326F]/35 backdrop-blur-md flip-stage ${
             closing ? 'modal-backdrop-exit' : 'modal-backdrop-enter'
@@ -527,6 +561,8 @@
           </div>
         </div>
       );
+
+      return ReactDOM.createPortal(modalNode, document.body);
     };
 
     // --- SAND PARTICLE MORPHING LOGO LOOP (5 KHU EMBLEMS) ---
@@ -930,7 +966,7 @@
     );
 
     // --- ANIMATED CIRCULAR PROGRESS RING (KHU PALETTE) ---
-    const ProgressRing = ({ progress = 0, size = 56, strokeWidth = 5, delay = 0 }) => {
+    const ProgressRing = ({ progress = 0, size = 56, strokeWidth = 5, delay = 0, goodThreshold = 70 }) => {
       const [animatedProgress, setAnimatedProgress] = useState(0);
 
       useEffect(() => {
@@ -945,11 +981,11 @@
       const strokeDashoffset = circumference - (animatedProgress / 100) * circumference;
 
       // Kyung Hee Official Color Mapping:
-      // 양호(70%+): Kyung Hee Blue (#0D326F)
-      // 주의(50~70%): Kyung Hee Gold (#C0A353)
+      // 양호(goodThreshold+): Kyung Hee Blue (#0D326F)
+      // 주의(50~goodThreshold%): Kyung Hee Gold (#C0A353)
       // 미흡(<50%): Kyung Hee Red (#A40F16)
       let strokeColor = '#0D326F';
-      if (progress >= 70) strokeColor = '#0D326F';
+      if (progress >= goodThreshold) strokeColor = '#0D326F';
       else if (progress >= 50) strokeColor = '#C0A353';
       else strokeColor = '#A40F16';
 
@@ -1099,8 +1135,1876 @@
       return 'bg-gradient-to-r from-[#A40F16] to-[#AD1D19]';
     };
 
+    // =========================================================================
+    // FIXED TASKS (고정과제 현황) — EXECUTIVE BRIEFING COMPONENTS & CHART.JS
+    // =========================================================================
+
+    const KHU_COLORS = {
+      red: '#A40F16',
+      redBar: '#AD1D19',
+      blue: '#0D326F',
+      blueBright: '#1B4994',
+      gold: '#C0A353',
+      goldDark: '#8C6F24',
+      gray: '#717171',
+      silver: '#B5B5B5',
+    };
+
+    const getRateColor = (rate) => {
+      if (rate === null || rate === undefined) return KHU_COLORS.silver;
+      if (rate >= 80) return KHU_COLORS.blue;
+      if (rate >= 50) return KHU_COLORS.gold;
+      return KHU_COLORS.red;
+    };
+
+    const getFixedBarGradientClass = (rate) => {
+      if (rate >= 80) return 'bg-gradient-to-r from-[#0D326F] to-[#1E509E]';
+      if (rate >= 50) return 'bg-gradient-to-r from-[#B0903E] to-[#C0A353]';
+      return 'bg-gradient-to-r from-[#A40F16] to-[#AD1D19]';
+    };
+
+    // Fixed Tasks StatusBadge (양호 80%+ / 주의 50~80% / 미흡 <50% / 목표 미설정)
+    const FixedStatusBadge = ({ tier, rate = null }) => {
+      if (tier === '목표없음' || (rate === null && tier !== '양호' && tier !== '주의' && tier !== '미흡')) {
+        return (
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-[11px] font-semibold bg-surface-subtle text-khu-gray border border-khu-silver/60">
+            <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-khu-silver"></span>
+            목표 미설정
+          </span>
+        );
+      }
+      if (tier === '양호') {
+        return (
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-[11px] font-semibold bg-khu-blue-soft text-khu-blue border border-khu-blue/20">
+            <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-khu-blue"></span>
+            양호 (80%+)
+          </span>
+        );
+      }
+      if (tier === '주의') {
+        return (
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-[11px] font-semibold bg-khu-gold-soft text-khu-gold-dark border border-khu-gold/40">
+            <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-khu-gold"></span>
+            주의 (50~80%)
+          </span>
+        );
+      }
+      return (
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-[11px] font-semibold bg-khu-red-soft text-khu-red border border-khu-red/25">
+          <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-khu-red"></span>
+          미흡 (&lt;50%)
+        </span>
+      );
+    };
+
+    // Delta pill (↑ KHU Blue / ↓ KHU Red / - Cool Gray)
+    const DeltaBadge = ({ raw, direction }) => {
+      if (!raw || raw === '-') {
+        return <span className="text-[11px] font-mono text-khu-silver">—</span>;
+      }
+      if (direction === 'up') {
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-pill text-[11px] font-semibold font-mono bg-khu-blue-soft text-khu-blue border border-khu-blue/15">
+            {raw}
+          </span>
+        );
+      }
+      if (direction === 'down') {
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-pill text-[11px] font-semibold font-mono bg-khu-red-soft text-khu-red border border-khu-red/20">
+            {raw}
+          </span>
+        );
+      }
+      return (
+        <span className="inline-flex items-center px-2 py-0.5 rounded-pill text-[11px] font-medium font-mono bg-surface-subtle text-khu-gray">
+          {raw}
+        </span>
+      );
+    };
+
+    // Compact SVG Sparkline for 2026 bi-weekly trend on indicator cards
+    const MiniSparkline = ({ points = [], rate = null, width = 88, height = 28 }) => {
+      if (!points || points.length < 2) return null;
+      const values = points.map((p) => p.value);
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const span = max - min || 1;
+      const pad = 3;
+      const coords = values.map((v, i) => {
+        const x = pad + (i / (values.length - 1)) * (width - pad * 2);
+        const y = height - pad - ((v - min) / span) * (height - pad * 2);
+        return [x, y];
+      });
+      const pathD = coords.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+      const last = coords[coords.length - 1];
+      const stroke = getRateColor(rate);
+
+      return (
+        <svg width={width} height={height} className="overflow-visible flex-shrink-0" aria-hidden="true">
+          <path d={pathD} fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" opacity="0.85" />
+          <circle cx={last[0]} cy={last[1]} r="2.6" fill={stroke} />
+        </svg>
+      );
+    };
+
+    const IconTable = () => (
+      <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+      </svg>
+    );
+
+    const IconRadar = () => (
+      <svg className="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 2l8.5 5v10L12 22l-8.5-5V7L12 2z" />
+      </svg>
+    );
+
+    const IconDonut = () => (
+      <svg className="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+      </svg>
+    );
+
+    const IconTarget = () => (
+      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" strokeWidth="2" />
+        <circle cx="12" cy="12" r="5" strokeWidth="2" />
+        <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+      </svg>
+    );
+
+    // --- CHART.JS 1: DOMAIN ACHIEVEMENT RADAR / DOUGHNUT CHART ---
+    const DomainRadarDonutChart = ({ domains = [], chartType = 'radar', selectedDomain = '전체', onSelectDomain }) => {
+      const canvasRef = useRef(null);
+      const chartInstanceRef = useRef(null);
+
+      // Compare the 5 vice-president domains (exclude '전체' aggregate from axes so each slice/axis is an executive domain)
+      const domainSeries = useMemo(() => {
+        const sub = domains.filter((d) => d.name !== '전체' && d.ratedCount > 0);
+        return sub.length > 0 ? sub : domains;
+      }, [domains]);
+
+      useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!canvas || typeof window.Chart === 'undefined' || domainSeries.length === 0) return;
+
+        if (chartInstanceRef.current) {
+          chartInstanceRef.current.destroy();
+          chartInstanceRef.current = null;
+        }
+
+        const labels = domainSeries.map((d) => d.name);
+        const rates = domainSeries.map((d) => d.avgAchievementRate);
+        const palette = domainSeries.map((d) => {
+          if (d.name === selectedDomain) return KHU_COLORS.red;
+          if (d.avgAchievementRate >= 80) return KHU_COLORS.blue;
+          if (d.avgAchievementRate >= 50) return KHU_COLORS.gold;
+          return KHU_COLORS.red;
+        });
+
+        const ctx = canvas.getContext('2d');
+        const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        if (chartType === 'radar') {
+          chartInstanceRef.current = new window.Chart(ctx, {
+            type: 'radar',
+            data: {
+              labels,
+              datasets: [
+                {
+                  label: '영역별 평균 달성률 (%)',
+                  data: rates,
+                  backgroundColor: 'rgba(13, 50, 111, 0.14)',
+                  borderColor: KHU_COLORS.blue,
+                  borderWidth: 2.5,
+                  pointBackgroundColor: palette,
+                  pointBorderColor: '#FFFFFF',
+                  pointBorderWidth: 2,
+                  pointRadius: domainSeries.map((d) => (d.name === selectedDomain ? 7 : 5)),
+                  pointHoverRadius: 8,
+                },
+                {
+                  label: '목표 기준선 (100%)',
+                  data: labels.map(() => 100),
+                  backgroundColor: 'transparent',
+                  borderColor: 'rgba(192, 163, 83, 0.72)',
+                  borderWidth: 1.5,
+                  borderDash: [5, 4],
+                  pointRadius: 0,
+                  pointHoverRadius: 0,
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: reducedMotion ? false : { duration: 750, easing: 'easeOutQuart' },
+              onClick: (_, elements) => {
+                if (elements && elements.length > 0 && onSelectDomain) {
+                  const idx = elements[0].index;
+                  const clicked = domainSeries[idx];
+                  if (clicked) {
+                    onSelectDomain(selectedDomain === clicked.name ? '전체' : clicked.name);
+                  }
+                }
+              },
+              scales: {
+                r: {
+                  beginAtZero: true,
+                  suggestedMax: Math.max(115, ...rates),
+                  ticks: {
+                    stepSize: 25,
+                    color: KHU_COLORS.gray,
+                    backdropColor: 'transparent',
+                    font: { size: 10, family: 'Pretendard, sans-serif' },
+                    callback: (v) => `${v}%`,
+                  },
+                  grid: { color: 'rgba(181, 181, 181, 0.35)' },
+                  angleLines: { color: 'rgba(181, 181, 181, 0.35)' },
+                  pointLabels: {
+                    color: '#141923',
+                    font: { size: 12, weight: '700', family: 'Pretendard, sans-serif' },
+                  },
+                },
+              },
+              plugins: {
+                legend: {
+                  position: 'bottom',
+                  labels: {
+                    usePointStyle: true,
+                    boxWidth: 8,
+                    padding: 16,
+                    color: KHU_COLORS.gray,
+                    font: { size: 11, weight: '600', family: 'Pretendard, sans-serif' },
+                  },
+                },
+                tooltip: {
+                  backgroundColor: 'rgba(13, 50, 111, 0.95)',
+                  titleColor: '#FFFFFF',
+                  bodyColor: '#EEF3FA',
+                  borderColor: KHU_COLORS.gold,
+                  borderWidth: 1,
+                  padding: 12,
+                  cornerRadius: 10,
+                  callbacks: {
+                    title: (items) => {
+                      const d = domainSeries[items[0].dataIndex];
+                      return d ? `${d.label} (${d.name})` : '';
+                    },
+                    label: (item) => {
+                      if (item.datasetIndex === 1) return '목표 기준: 100%';
+                      const d = domainSeries[item.dataIndex];
+                      return [
+                        ` 평균 달성률: ${d.avgAchievementRate}%`,
+                        ` 목표설정 지표: ${d.ratedCount}건 (전체 ${d.totalCount}건)`,
+                        ` 양호 ${d.statusDistribution['양호']} · 주의 ${d.statusDistribution['주의']} · 미흡 ${d.statusDistribution['미흡']}`,
+                      ];
+                    },
+                  },
+                },
+              },
+            },
+          });
+        } else {
+          // Doughnut chart showing comparative domain achievement weights with distinct KHU palette
+          const donutColors = [
+            KHU_COLORS.blue,
+            '#1B4994',
+            KHU_COLORS.gold,
+            KHU_COLORS.red,
+            '#4A6FA5',
+            KHU_COLORS.gray,
+          ];
+          chartInstanceRef.current = new window.Chart(ctx, {
+            type: 'doughnut',
+            data: {
+              labels: domainSeries.map((d) => `${d.name} (${d.avgAchievementRate}%)`),
+              datasets: [
+                {
+                  label: '영역별 평균 달성률 (%)',
+                  data: rates,
+                  backgroundColor: domainSeries.map((d, i) =>
+                    selectedDomain !== '전체' && d.name !== selectedDomain
+                      ? 'rgba(181, 181, 181, 0.35)'
+                      : donutColors[i % donutColors.length]
+                  ),
+                  borderColor: '#FFFFFF',
+                  borderWidth: 3,
+                  hoverOffset: 8,
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '62%',
+              animation: reducedMotion ? false : { duration: 750, easing: 'easeOutQuart' },
+              onClick: (_, elements) => {
+                if (elements && elements.length > 0 && onSelectDomain) {
+                  const clicked = domainSeries[elements[0].index];
+                  if (clicked) {
+                    onSelectDomain(selectedDomain === clicked.name ? '전체' : clicked.name);
+                  }
+                }
+              },
+              plugins: {
+                legend: {
+                  position: 'bottom',
+                  labels: {
+                    usePointStyle: true,
+                    boxWidth: 9,
+                    padding: 14,
+                    color: '#3E4654',
+                    font: { size: 11, weight: '600', family: 'Pretendard, sans-serif' },
+                  },
+                },
+                tooltip: {
+                  backgroundColor: 'rgba(13, 50, 111, 0.95)',
+                  titleColor: '#FFFFFF',
+                  bodyColor: '#EEF3FA',
+                  borderColor: KHU_COLORS.gold,
+                  borderWidth: 1,
+                  padding: 12,
+                  cornerRadius: 10,
+                  callbacks: {
+                    title: (items) => {
+                      const d = domainSeries[items[0].dataIndex];
+                      return d ? `${d.label}` : '';
+                    },
+                    label: (item) => {
+                      const d = domainSeries[item.dataIndex];
+                      return [
+                        ` 평균 달성률: ${d.avgAchievementRate}%`,
+                        ` 평가 지표: ${d.ratedCount}건 / 전체 ${d.totalCount}건`,
+                        ` 클릭하여 해당 영역 필터링`,
+                      ];
+                    },
+                  },
+                },
+              },
+            },
+          });
+        }
+
+        return () => {
+          if (chartInstanceRef.current) {
+            chartInstanceRef.current.destroy();
+            chartInstanceRef.current = null;
+          }
+        };
+      }, [domainSeries, chartType, selectedDomain, onSelectDomain]);
+
+      return (
+        <div className="relative h-[300px] sm:h-[320px] w-full">
+          <canvas ref={canvasRef} />
+        </div>
+      );
+    };
+
+    // --- CHART.JS 2: TARGET VS ACTUAL ACHIEVEMENT COMPARISON BAR CHART ---
+    const IndicatorComparisonChart = ({ items = [], onSelectIndicator }) => {
+      const canvasRef = useRef(null);
+      const chartInstanceRef = useRef(null);
+
+      // Only plot indicators with numeric achievement rates, capped cleanly for readability
+      const ratedItems = useMemo(() => {
+        return items.filter((item) => item.achievementRate !== null);
+      }, [items]);
+
+      useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!canvas || typeof window.Chart === 'undefined') return;
+
+        if (chartInstanceRef.current) {
+          chartInstanceRef.current.destroy();
+          chartInstanceRef.current = null;
+        }
+
+        if (ratedItems.length === 0) return;
+
+        const maxRate = Math.max(115, ...ratedItems.map((i) => i.achievementRate || 0));
+        const xAxisMax = Math.ceil(maxRate / 20) * 20;
+
+        // Custom Chart.js plugin: draws 80% (양호) and 100% (목표) vertical reference lines
+        const referenceLinesPlugin = {
+          id: 'khuReferenceLines',
+          afterDatasetsDraw(chart) {
+            const { ctx, chartArea, scales } = chart;
+            if (!chartArea || !scales.x) return;
+
+            const drawLine = (val, color, label, dash) => {
+              const xPos = scales.x.getPixelForValue(val);
+              if (xPos < chartArea.left || xPos > chartArea.right) return;
+              ctx.save();
+              ctx.beginPath();
+              ctx.setLineDash(dash);
+              ctx.lineWidth = 1.4;
+              ctx.strokeStyle = color;
+              ctx.moveTo(xPos, chartArea.top);
+              ctx.lineTo(xPos, chartArea.bottom);
+              ctx.stroke();
+
+              ctx.setLineDash([]);
+              ctx.fillStyle = color;
+              ctx.font = '700 10px Pretendard, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText(label, xPos, chartArea.top - 6);
+              ctx.restore();
+            };
+
+            drawLine(80, 'rgba(13, 50, 111, 0.45)', '양호 80%', [3, 3]);
+            drawLine(100, KHU_COLORS.goldDark, '목표 100%', [5, 3]);
+          },
+        };
+
+        const labels = ratedItems.map((item) => {
+          const suffix = !item.isOverall && item.scope !== item.domain ? ` (${item.scope})` : '';
+          const full = `${item.indicator}${suffix}`;
+          return full.length > 22 ? full.slice(0, 21) + '…' : full;
+        });
+
+        const bgColors = ratedItems.map((item) => {
+          if (item.achievementRate >= 100) return 'rgba(13, 50, 111, 0.94)';
+          if (item.achievementRate >= 80) return 'rgba(13, 50, 111, 0.80)';
+          if (item.achievementRate >= 50) return 'rgba(192, 163, 83, 0.88)';
+          return 'rgba(164, 15, 22, 0.88)';
+        });
+
+        const borderColors = ratedItems.map((item) => {
+          if (item.achievementRate >= 100) return KHU_COLORS.gold;
+          if (item.achievementRate >= 80) return KHU_COLORS.blue;
+          if (item.achievementRate >= 50) return KHU_COLORS.goldDark;
+          return KHU_COLORS.red;
+        });
+
+        const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const ctx = canvas.getContext('2d');
+
+        chartInstanceRef.current = new window.Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: '목표 대비 달성률 (%)',
+                data: ratedItems.map((i) => i.achievementRate),
+                backgroundColor: bgColors,
+                borderColor: borderColors,
+                borderWidth: ratedItems.map((i) => (i.achievementRate >= 100 ? 2 : 1)),
+                borderRadius: 6,
+                barThickness: ratedItems.length > 14 ? 14 : 18,
+              },
+            ],
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            layout: { padding: { top: 20, right: 18, left: 4, bottom: 4 } },
+            animation: reducedMotion ? false : { duration: 700, easing: 'easeOutQuart' },
+            onClick: (_, elements) => {
+              if (elements && elements.length > 0 && onSelectIndicator) {
+                const target = ratedItems[elements[0].index];
+                if (target) onSelectIndicator(target);
+              }
+            },
+            scales: {
+              x: {
+                beginAtZero: true,
+                max: xAxisMax,
+                grid: { color: 'rgba(181, 181, 181, 0.25)' },
+                ticks: {
+                  color: KHU_COLORS.gray,
+                  font: { size: 10, family: 'Pretendard, sans-serif' },
+                  callback: (v) => `${v}%`,
+                },
+              },
+              y: {
+                grid: { display: false },
+                ticks: {
+                  color: '#141923',
+                  font: { size: 11, weight: '600', family: 'Pretendard, sans-serif' },
+                },
+              },
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: 'rgba(13, 50, 111, 0.96)',
+                titleColor: '#FFFFFF',
+                bodyColor: '#EEF3FA',
+                borderColor: KHU_COLORS.gold,
+                borderWidth: 1,
+                padding: 12,
+                cornerRadius: 10,
+                callbacks: {
+                  title: (items) => {
+                    const it = ratedItems[items[0].dataIndex];
+                    return it ? `${it.indicator} [${it.domain} · ${it.scope}]` : '';
+                  },
+                  label: (ctxItem) => {
+                    const it = ratedItems[ctxItem.dataIndex];
+                    if (!it) return '';
+                    return [
+                      ` 목표 달성 비율: ${it.achievementRateRaw}`,
+                      ` 현재 실적: ${it.currentRaw}${it.deltaRaw && it.deltaRaw !== '-' ? ` (${it.deltaRaw})` : ''}`,
+                      ` 2026 목표: ${it.targetRaw}`,
+                      ` 2025 결과: ${it.prevYearRaw}`,
+                      ` 주관부서: ${it.department}`,
+                    ];
+                  },
+                },
+              },
+            },
+          },
+          plugins: [referenceLinesPlugin],
+        });
+
+        return () => {
+          if (chartInstanceRef.current) {
+            chartInstanceRef.current.destroy();
+            chartInstanceRef.current = null;
+          }
+        };
+      }, [ratedItems, onSelectIndicator]);
+
+      const chartHeight = Math.max(300, ratedItems.length * 26 + 44);
+
+      if (ratedItems.length === 0) {
+        return (
+          <div className="h-[280px] flex items-center justify-center text-xs text-khu-gray bg-surface-subtle/50 rounded-btn border border-dashed border-khu-silver/60">
+            선택된 조건에 목표 달성 비율이 설정된 지표가 없습니다.
+          </div>
+        );
+      }
+
+      return (
+        <div className="overflow-y-auto max-h-[380px] pr-1">
+          <div style={{ height: `${chartHeight}px` }} className="relative w-full">
+            <canvas ref={canvasRef} />
+          </div>
+        </div>
+      );
+    };
+
+    // --- CHART.JS 3: 2026 BI-WEEKLY TREND CHART INSIDE DETAIL FLIP MODAL ---
+    const IndicatorTrendChart = ({ indicator }) => {
+      const canvasRef = useRef(null);
+      const chartRef = useRef(null);
+      const points = indicator?.trend2026 || [];
+
+      useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!canvas || typeof window.Chart === 'undefined' || points.length < 2) return;
+
+        if (chartRef.current) {
+          chartRef.current.destroy();
+          chartRef.current = null;
+        }
+
+        const ctx = canvas.getContext('2d');
+        const gradient = ctx.createLinearGradient(0, 0, 0, 175);
+        gradient.addColorStop(0, 'rgba(13, 50, 111, 0.22)');
+        gradient.addColorStop(1, 'rgba(13, 50, 111, 0.01)');
+
+        const datasets = [
+          {
+            label: '2026 주차별 실적',
+            data: points.map((p) => p.value),
+            borderColor: KHU_COLORS.blue,
+            backgroundColor: gradient,
+            borderWidth: 2.4,
+            fill: true,
+            tension: 0.3,
+            pointRadius: 3,
+            pointHoverRadius: 5,
+            pointBackgroundColor: KHU_COLORS.blue,
+            pointBorderColor: '#FFFFFF',
+            pointBorderWidth: 1.5,
+          },
+        ];
+
+        if (indicator.targetValue !== null && indicator.targetValue !== undefined) {
+          datasets.push({
+            label: `2026 목표 (${indicator.targetRaw})`,
+            data: points.map(() => indicator.targetValue),
+            borderColor: KHU_COLORS.gold,
+            borderWidth: 1.8,
+            borderDash: [6, 4],
+            fill: false,
+            pointRadius: 0,
+            pointHoverRadius: 0,
+          });
+        }
+
+        chartRef.current = new window.Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: points.map((p) => p.label),
+            datasets,
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: 'top',
+                align: 'end',
+                labels: {
+                  usePointStyle: true,
+                  boxWidth: 7,
+                  color: KHU_COLORS.gray,
+                  font: { size: 10, weight: '600', family: 'Pretendard, sans-serif' },
+                },
+              },
+              tooltip: {
+                backgroundColor: 'rgba(13, 50, 111, 0.95)',
+                borderColor: KHU_COLORS.gold,
+                borderWidth: 1,
+                padding: 10,
+                cornerRadius: 8,
+                callbacks: {
+                  title: (items) => points[items[0].dataIndex]?.fullLabel || '',
+                  label: (ctxItem) => {
+                    if (ctxItem.datasetIndex === 1) return ` 2026 목표: ${indicator.targetRaw}`;
+                    return ` 실적: ${points[ctxItem.dataIndex]?.raw || ctxItem.formattedValue}`;
+                  },
+                },
+              },
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: {
+                  maxTicksLimit: 7,
+                  color: KHU_COLORS.gray,
+                  font: { size: 10, family: 'Pretendard, sans-serif' },
+                },
+              },
+              y: {
+                grid: { color: 'rgba(181, 181, 181, 0.25)' },
+                ticks: {
+                  color: KHU_COLORS.gray,
+                  font: { size: 10, family: 'Pretendard, sans-serif' },
+                },
+              },
+            },
+          },
+        });
+
+        return () => {
+          if (chartRef.current) {
+            chartRef.current.destroy();
+            chartRef.current = null;
+          }
+        };
+      }, [indicator, points]);
+
+      if (points.length < 2) return null;
+
+      return (
+        <div className="space-y-2 animate-modal-item" style={{ animationDelay: '260ms' }}>
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs uppercase tracking-wider text-khu-blue font-bold">
+              2026 주차별 실적 추이 ({points[0].fullLabel} ~ {points[points.length - 1].fullLabel})
+            </h4>
+            <span className="text-[11px] text-khu-gray font-mono">{points.length}회 기록</span>
+          </div>
+          <div className="p-4 rounded-btn bg-surface border border-khu-blue/12 h-[200px]">
+            <canvas ref={canvasRef} />
+          </div>
+        </div>
+      );
+    };
+
+    // --- FIXED TASKS DASHBOARD VIEW (/fixed-tasks) ---
+    function FixedTasksDashboard({
+      fixedData,
+      loading,
+      syncing,
+      onRefresh,
+      onOpenSyncInfo,
+      onSwitchToGenerated,
+    }) {
+      const [selectedDomain, setSelectedDomain] = useState('전체');
+      const [selectedType, setSelectedType] = useState('전체');
+      const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
+      const [domainChartType, setDomainChartType] = useState('radar'); // 'radar' | 'doughnut'
+      const [searchQuery, setSearchQuery] = useState('');
+      const [sortBy, setSortBy] = useState('default'); // 'default' | 'rate-desc' | 'rate-asc' | 'name'
+      const [hideUnrated, setHideUnrated] = useState(false);
+
+      const [statusModalTier, setStatusModalTier] = useState(null);
+      const [detailIndicator, setDetailIndicator] = useState(null);
+
+      const kpiGridRef = useRef(null);
+      const cardsGridRef = useRef(null);
+
+      const isLiveSheets = fixedData?.source === 'live-google-sheets';
+      const allIndicators = fixedData?.indicators || [];
+      const domains = fixedData?.domains || [];
+      const categories = fixedData?.categories || [];
+
+      // Base dataset for the selected domain:
+      // '전체' shows the 22 university-wide summary indicators (scope === '전체')
+      // Specific vice-president domains show all rows assigned to that domain
+      const domainIndicators = useMemo(() => {
+        if (selectedDomain === '전체') {
+          return allIndicators.filter((i) => i.isOverall);
+        }
+        return allIndicators.filter((i) => i.domain === selectedDomain);
+      }, [allIndicators, selectedDomain]);
+
+      // Compute KPI summary dynamically for the selected domain
+      const activeStats = useMemo(() => {
+        const rated = domainIndicators.filter((i) => i.achievementRate !== null);
+        const avg = rated.length
+          ? Math.round((rated.reduce((s, i) => s + i.achievementRate, 0) / rated.length) * 10) / 10
+          : 0;
+        const dist = { '양호': 0, '주의': 0, '미흡': 0, '목표없음': 0 };
+        let exceeded = 0;
+        domainIndicators.forEach((i) => {
+          dist[i.statusTier] = (dist[i.statusTier] || 0) + 1;
+          if (i.achievementRate !== null && i.achievementRate >= 100) exceeded++;
+        });
+        return {
+          total: domainIndicators.length,
+          ratedCount: rated.length,
+          avgRate: avg,
+          exceededCount: exceeded,
+          dist,
+        };
+      }, [domainIndicators]);
+
+      // Filtered & sorted indicators for comparison chart + cards/table
+      const filteredIndicators = useMemo(() => {
+        let list = [...domainIndicators];
+        if (selectedType !== '전체') {
+          list = list.filter((i) => i.type === selectedType);
+        }
+        if (hideUnrated) {
+          list = list.filter((i) => i.achievementRate !== null);
+        }
+        if (searchQuery.trim()) {
+          const q = searchQuery.trim().toLowerCase();
+          list = list.filter(
+            (i) =>
+              i.indicator.toLowerCase().includes(q) ||
+              i.department.toLowerCase().includes(q) ||
+              i.domain.toLowerCase().includes(q) ||
+              i.scope.toLowerCase().includes(q) ||
+              (i.note && i.note.toLowerCase().includes(q))
+          );
+        }
+        if (sortBy === 'rate-desc') {
+          list.sort((a, b) => (b.achievementRate ?? -1) - (a.achievementRate ?? -1));
+        } else if (sortBy === 'rate-asc') {
+          list.sort((a, b) => (a.achievementRate ?? 9999) - (b.achievementRate ?? 9999));
+        } else if (sortBy === 'name') {
+          list.sort((a, b) => a.indicator.localeCompare(b.indicator, 'ko'));
+        }
+        return list;
+      }, [domainIndicators, selectedType, hideUnrated, searchQuery, sortBy]);
+
+      // Status-filtered list for KPI card modal
+      const statusModalItems = useMemo(() => {
+        if (!statusModalTier) return [];
+        return domainIndicators.filter((i) => i.statusTier === statusModalTier);
+      }, [domainIndicators, statusModalTier]);
+
+      // Sibling domain breakdown rows for the currently opened detail indicator
+      const siblingIndicators = useMemo(() => {
+        if (!detailIndicator) return [];
+        const baseName = detailIndicator.indicator.replace(/\(단과대학\)|\(교외장학금\)|\(Virtual School\)/g, '').trim();
+        return allIndicators.filter(
+          (i) => i.indicator === detailIndicator.indicator || (baseName.length >= 2 && i.indicator.startsWith(baseName))
+        );
+      }, [detailIndicator, allIndicators]);
+
+      // GSAP staggered entrance for KPI cards on domain change
+      useEffect(() => {
+        if (typeof window.gsap === 'undefined' || !kpiGridRef.current) return;
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduced) return;
+        const ctx = window.gsap.context(() => {
+          window.gsap.fromTo(
+            '.ft-kpi-card',
+            { y: 18, opacity: 0, scale: 0.97 },
+            { y: 0, opacity: 1, scale: 1, duration: 0.52, stagger: 0.07, ease: 'power3.out', clearProps: 'transform,opacity' }
+          );
+        }, kpiGridRef);
+        return () => ctx.revert();
+      }, [selectedDomain, fixedData?.lastUpdated]);
+
+      // GSAP staggered entrance for filtered indicator cards
+      useEffect(() => {
+        if (typeof window.gsap === 'undefined' || !cardsGridRef.current || viewMode !== 'cards') return;
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduced) return;
+        const ctx = window.gsap.context(() => {
+          window.gsap.fromTo(
+            '.ft-indicator-card',
+            { y: 16, opacity: 0 },
+            { y: 0, opacity: 1, duration: 0.42, stagger: 0.03, ease: 'power2.out', clearProps: 'transform,opacity' }
+          );
+        }, cardsGridRef);
+        return () => ctx.revert();
+      }, [selectedDomain, selectedType, sortBy, viewMode, hideUnrated, fixedData?.lastUpdated]);
+
+      const ratedDenom = activeStats.ratedCount || 1;
+      const goodPct = Math.round((activeStats.dist['양호'] / ratedDenom) * 100);
+      const warnPct = Math.round((activeStats.dist['주의'] / ratedDenom) * 100);
+      const lowPct = Math.max(0, 100 - goodPct - warnPct);
+
+      const activeDomainObj = domains.find((d) => d.name === selectedDomain);
+      const activeDomainLabel = activeDomainObj?.label || selectedDomain;
+
+      return (
+        <main className="flex-1 max-w-[1360px] w-full mx-auto px-6 py-10 space-y-12">
+          {/* ============================================================ */}
+          {/* HERO: EXECUTIVE BRIEFING HEADER                               */}
+          {/* ============================================================ */}
+          <section className="space-y-7">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+              <div className="space-y-3 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-khu-gray tracking-wide">
+                  <span className="text-khu-red font-bold">KYUNG HEE UNIVERSITY</span>
+                  <span className="text-khu-silver">·</span>
+                  <span>부총장 관할 영역별 지표 (고정과제)</span>
+                  {fixedData?.updateWeek && (
+                    <span className="px-2.5 py-0.5 rounded-pill bg-khu-blue-soft text-khu-blue text-[10px] font-bold border border-khu-blue/20 tracking-wide">
+                      기준: {fixedData.updateWeek}
+                    </span>
+                  )}
+                  <button
+                    onClick={onOpenSyncInfo}
+                    className={`px-2.5 py-0.5 rounded-pill text-[10px] font-bold border tracking-wider transition-colors ${
+                      isLiveSheets
+                        ? 'bg-khu-gold-soft text-khu-gold-dark border-khu-gold/50 hover:bg-khu-gold/20'
+                        : 'bg-surface-subtle text-khu-gray border-khu-silver/60 hover:border-khu-blue/40'
+                    }`}
+                  >
+                    {isLiveSheets ? 'LIVE GOOGLE SHEETS' : 'LOCAL SNAPSHOT'}
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <h1 className="text-3xl sm:text-4xl md:text-[44px] font-extrabold tracking-tight text-khu-blue leading-tight">
+                    고정과제 현황
+                  </h1>
+                  <span className="inline-flex items-center px-4 py-1.5 rounded-pill bg-gradient-to-r from-khu-blue to-khu-blue-bright text-white text-lg sm:text-2xl font-bold tracking-tight shadow-md border border-khu-gold/45">
+                    경영목표 브리핑
+                  </span>
+                </div>
+
+                <p className="text-khu-gray text-sm leading-relaxed max-w-2xl break-keep">
+                  {fixedData?.title || '대학 경영목표별 추진 현황'} 시트를 실시간 연동하여 부총장 관할 영역별 목표 대비 현재 실적과 달성률을 한눈에 조망합니다.
+                  {fixedData?.contactTeam && (
+                    <span className="ml-2 text-xs text-khu-blue font-semibold">
+                      (문의: {fixedData.contactTeam})
+                    </span>
+                  )}
+                </p>
+              </div>
+
+              {/* Right Executive Highlight Card */}
+              <div className="flex-shrink-0 bg-surface rounded-card p-5 border border-khu-blue/15 shadow-card w-full lg:w-[330px] relative overflow-hidden">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-khu-red via-khu-gold to-khu-blue"></div>
+                <div className="flex items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-khu-gold-dark">
+                      Executive Pulse · {selectedDomain}
+                    </span>
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-3xl font-extrabold text-khu-blue tabular-nums">
+                        <AnimatedNumber value={activeStats.avgRate} decimals={1} suffix="%" duration={850} />
+                      </span>
+                      <span className="text-xs text-khu-gray font-semibold">평균 달성</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-pill bg-khu-gold-soft text-khu-gold-dark border border-khu-gold/40">
+                        ★ 100%+ 초과 {activeStats.exceededCount}건
+                      </span>
+                      <span className="text-[11px] font-medium text-khu-gray">
+                        평가 {activeStats.ratedCount}/{activeStats.total}건
+                      </span>
+                    </div>
+                  </div>
+                  <ProgressRing progress={activeStats.avgRate} size={70} strokeWidth={6} goodThreshold={80} />
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-khu-silver/30 flex items-center justify-between text-[11px]">
+                  <button
+                    onClick={onSwitchToGenerated}
+                    className="text-khu-blue font-semibold hover:text-khu-red transition-colors inline-flex items-center gap-1"
+                  >
+                    <span>← 생성과제 현황으로 플립</span>
+                  </button>
+                  <button
+                    onClick={onRefresh}
+                    disabled={syncing}
+                    className="text-khu-gray hover:text-khu-blue font-semibold inline-flex items-center gap-1 disabled:opacity-50"
+                  >
+                    <IconRefresh spinning={syncing} />
+                    <span>시트 동기화</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* ============================================================ */}
+            {/* KPI CARDS (4종: 평균 달성률, 양호, 주의, 미흡)                 */}
+            {/* ============================================================ */}
+            <div ref={kpiGridRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {/* 1. Average Achievement Rate */}
+              <div className="ft-kpi-card bg-surface rounded-card p-6 border border-khu-blue/15 shadow-card interactive-card hover:shadow-card-hover flex flex-col justify-between relative overflow-hidden">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-khu-blue via-khu-gold to-khu-red"></div>
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs uppercase tracking-wider text-khu-gray font-semibold">
+                      {selectedDomain === '전체' ? '전체 평균 달성률' : `${selectedDomain} 평균 달성률`}
+                    </span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-khu-blue-soft text-khu-blue">
+                      KPI AVG
+                    </span>
+                  </div>
+                  <div className="mt-3 flex items-baseline space-x-2">
+                    <span className="text-5xl font-extrabold tracking-tight text-khu-blue tabular-nums">
+                      <AnimatedNumber value={activeStats.avgRate} decimals={1} suffix="%" duration={950} />
+                    </span>
+                    <span className="text-xs text-khu-gray font-semibold">
+                      / {activeStats.ratedCount}지표
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-5 pt-3.5 border-t border-khu-silver/30">
+                  <div className="w-full bg-surface-subtle h-2.5 rounded-pill overflow-hidden">
+                    <div
+                      className={`h-full rounded-pill bar-fill-motion ${getFixedBarGradientClass(activeStats.avgRate)}`}
+                      style={{ width: `${Math.min(activeStats.avgRate, 100)}%` }}
+                    ></div>
+                  </div>
+                  <div className="flex justify-between items-center text-[11px] text-khu-gray font-medium mt-2">
+                    <span>목표 미설정 {activeStats.dist['목표없음']}건</span>
+                    <span className="text-khu-gold-dark font-bold">100%+ {activeStats.exceededCount}건</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. 양호 (80%+) */}
+              <div
+                onClick={() => setStatusModalTier('양호')}
+                className="ft-kpi-card bg-surface rounded-card p-6 border border-khu-blue/15 shadow-card interactive-card hover:shadow-card-hover hover:border-khu-blue/50 hover:bg-khu-blue-soft/30 cursor-pointer group flex flex-col justify-between relative overflow-hidden"
+              >
+                <div className="absolute top-0 left-0 right-0 h-1 bg-khu-blue opacity-85 group-hover:opacity-100 transition-opacity"></div>
+                <div className="flex justify-between items-start">
+                  <div>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-xs font-semibold bg-khu-blue-soft text-khu-blue border border-khu-blue/20">
+                      양호 · 80% 이상
+                    </span>
+                    <div className="mt-3 flex items-baseline space-x-2">
+                      <span className="text-4xl font-extrabold text-ink group-hover:text-khu-blue transition-colors tabular-nums">
+                        <AnimatedNumber value={activeStats.dist['양호']} duration={850} />
+                      </span>
+                      <span className="text-xs text-khu-gray font-medium">
+                        지표 ({goodPct}%)
+                      </span>
+                    </div>
+                  </div>
+                  <div className="w-9 h-9 rounded-full bg-khu-blue-soft border border-khu-blue/20 flex items-center justify-center text-khu-blue font-bold text-sm transition-transform duration-300 group-hover:scale-110">
+                    ✓
+                  </div>
+                </div>
+                <div className="mt-5 pt-3 border-t border-khu-silver/30 flex items-center justify-between text-xs text-khu-gray">
+                  <span>목표 달성 순항 지표</span>
+                  <span className="text-khu-blue font-semibold group-hover:translate-x-1 transition-transform">목록 보기 →</span>
+                </div>
+              </div>
+
+              {/* 3. 주의 (50~80%) */}
+              <div
+                onClick={() => setStatusModalTier('주의')}
+                className="ft-kpi-card bg-surface rounded-card p-6 border border-khu-gold/30 shadow-card interactive-card hover:shadow-card-hover hover:border-khu-gold hover:bg-khu-gold-soft/45 cursor-pointer group flex flex-col justify-between relative overflow-hidden"
+              >
+                <div className="absolute top-0 left-0 right-0 h-1 bg-khu-gold opacity-85 group-hover:opacity-100 transition-opacity"></div>
+                <div className="flex justify-between items-start">
+                  <div>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-xs font-semibold bg-khu-gold-soft text-khu-gold-dark border border-khu-gold/40">
+                      주의 · 50% ~ 80%
+                    </span>
+                    <div className="mt-3 flex items-baseline space-x-2">
+                      <span className="text-4xl font-extrabold text-ink group-hover:text-khu-gold-dark transition-colors tabular-nums">
+                        <AnimatedNumber value={activeStats.dist['주의']} duration={850} />
+                      </span>
+                      <span className="text-xs text-khu-gray font-medium">
+                        지표 ({warnPct}%)
+                      </span>
+                    </div>
+                  </div>
+                  <div className="w-9 h-9 rounded-full bg-khu-gold-soft border border-khu-gold/40 flex items-center justify-center text-khu-gold-dark font-bold text-sm transition-transform duration-300 group-hover:scale-110">
+                    !
+                  </div>
+                </div>
+                <div className="mt-5 pt-3 border-t border-khu-silver/30 flex items-center justify-between text-xs text-khu-gray">
+                  <span>중점 관리 · 점검 대상</span>
+                  <span className="text-khu-gold-dark font-semibold group-hover:translate-x-1 transition-transform">목록 보기 →</span>
+                </div>
+              </div>
+
+              {/* 4. 미흡 (<50%) */}
+              <div
+                onClick={() => setStatusModalTier('미흡')}
+                className="ft-kpi-card bg-surface rounded-card p-6 border border-khu-red/20 shadow-card interactive-card hover:shadow-card-hover hover:border-khu-red/60 hover:bg-khu-red-soft/45 cursor-pointer group flex flex-col justify-between relative overflow-hidden"
+              >
+                <div className="absolute top-0 left-0 right-0 h-1 bg-khu-red opacity-85 group-hover:opacity-100 transition-opacity"></div>
+                <div className="flex justify-between items-start">
+                  <div>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill text-xs font-semibold bg-khu-red-soft text-khu-red border border-khu-red/25">
+                      미흡 · 50% 미만
+                    </span>
+                    <div className="mt-3 flex items-baseline space-x-2">
+                      <span className="text-4xl font-extrabold text-ink group-hover:text-khu-red transition-colors tabular-nums">
+                        <AnimatedNumber value={activeStats.dist['미흡']} duration={850} />
+                      </span>
+                      <span className="text-xs text-khu-gray font-medium">
+                        지표 ({lowPct}%)
+                      </span>
+                    </div>
+                  </div>
+                  <div className="w-9 h-9 rounded-full bg-khu-red-soft border border-khu-red/25 flex items-center justify-center text-khu-red font-bold text-sm transition-transform duration-300 group-hover:scale-110">
+                    ⚠
+                  </div>
+                </div>
+                <div className="mt-5 pt-3 border-t border-khu-silver/30 flex items-center justify-between text-xs text-khu-gray">
+                  <span>집중 개선 · 지원 필요</span>
+                  <span className="text-khu-red font-semibold group-hover:translate-x-1 transition-transform">목록 보기 →</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Overall Distribution Composition Ribbon */}
+            <div className="bg-surface rounded-card px-6 py-4 border border-khu-blue/10 shadow-card">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2.5">
+                <span className="font-semibold text-khu-blue tracking-tight">
+                  {activeDomainLabel} 달성률 분포 비율 (목표 설정 {activeStats.ratedCount}건 기준)
+                </span>
+                <div className="flex items-center space-x-4 text-[11px] font-medium text-khu-gray">
+                  <span className="inline-flex items-center"><span className="w-2 h-2 rounded-full bg-khu-blue mr-1.5"></span>양호 {goodPct}% ({activeStats.dist['양호']})</span>
+                  <span className="inline-flex items-center"><span className="w-2 h-2 rounded-full bg-khu-gold mr-1.5"></span>주의 {warnPct}% ({activeStats.dist['주의']})</span>
+                  <span className="inline-flex items-center"><span className="w-2 h-2 rounded-full bg-khu-red mr-1.5"></span>미흡 {lowPct}% ({activeStats.dist['미흡']})</span>
+                </div>
+              </div>
+              <div className="w-full h-3 rounded-pill bg-surface-subtle overflow-hidden flex gap-0.5">
+                {goodPct > 0 && (
+                  <div
+                    onClick={() => setStatusModalTier('양호')}
+                    title={`양호 ${goodPct}%`}
+                    className="h-full bg-gradient-to-r from-khu-blue to-khu-blue-bright bar-fill-motion cursor-pointer hover:brightness-110 transition-all"
+                    style={{ width: `${goodPct}%` }}
+                  ></div>
+                )}
+                {warnPct > 0 && (
+                  <div
+                    onClick={() => setStatusModalTier('주의')}
+                    title={`주의 ${warnPct}%`}
+                    className="h-full bg-gradient-to-r from-[#B39342] to-khu-gold bar-fill-motion cursor-pointer hover:brightness-110 transition-all"
+                    style={{ width: `${warnPct}%` }}
+                  ></div>
+                )}
+                {lowPct > 0 && (
+                  <div
+                    onClick={() => setStatusModalTier('미흡')}
+                    title={`미흡 ${lowPct}%`}
+                    className="h-full bg-gradient-to-r from-khu-red to-khu-red-bar bar-fill-motion cursor-pointer hover:brightness-110 transition-all"
+                    style={{ width: `${lowPct}%` }}
+                  ></div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* ============================================================ */}
+          {/* VICE-PRESIDENT DOMAIN FILTER BAR (부총장 관할 영역 필터)       */}
+          {/* ============================================================ */}
+          <section className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="w-4 h-[2px] bg-khu-gold inline-block"></span>
+                <span className="text-xs font-bold uppercase tracking-widest text-khu-red">Vice-President Domains</span>
+                <span className="text-xs text-khu-gray hidden sm:inline">· 관할 영역을 선택하여 지표와 차트를 즉시 전환합니다</span>
+              </div>
+
+              {/* Type Filter Chips */}
+              {categories.length > 0 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+                  <button
+                    onClick={() => setSelectedType('전체')}
+                    className={`px-2.5 py-1 rounded-pill text-[11px] font-semibold transition-all whitespace-nowrap ${
+                      selectedType === '전체'
+                        ? 'bg-khu-blue text-white'
+                        : 'bg-surface-subtle text-khu-gray hover:text-khu-blue'
+                    }`}
+                  >
+                    전체 유형
+                  </button>
+                  {categories.map((cat) => (
+                    <button
+                      key={cat.type}
+                      onClick={() => setSelectedType(cat.type)}
+                      className={`px-2.5 py-1 rounded-pill text-[11px] font-semibold transition-all whitespace-nowrap ${
+                        selectedType === cat.type
+                          ? 'bg-khu-blue text-white'
+                          : 'bg-surface-subtle text-khu-gray hover:text-khu-blue'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5 overflow-x-auto pb-1.5 scrollbar-none">
+              {domains.map((dom) => {
+                const isSelected = selectedDomain === dom.name;
+                return (
+                  <button
+                    key={dom.name}
+                    onClick={() => setSelectedDomain(dom.name)}
+                    className={`px-4 py-2.5 rounded-pill text-xs font-semibold whitespace-nowrap transition-all flex items-center space-x-2 border active:scale-95 ${
+                      isSelected
+                        ? 'bg-khu-red text-white border-khu-red shadow-md'
+                        : 'bg-surface text-ink-soft border-khu-silver/55 hover:border-khu-blue/50 hover:text-khu-blue shadow-sm'
+                    }`}
+                  >
+                    <span>{dom.label}</span>
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded-pill font-bold tabular-nums ${
+                        isSelected
+                          ? 'bg-white/25 text-white'
+                          : dom.avgAchievementRate >= 80
+                          ? 'bg-khu-blue-soft text-khu-blue'
+                          : dom.avgAchievementRate >= 50
+                          ? 'bg-khu-gold-soft text-khu-gold-dark'
+                          : 'bg-khu-red-soft text-khu-red'
+                      }`}
+                    >
+                      {dom.totalCount}건 · {dom.avgAchievementRate}%
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* ============================================================ */}
+          {/* CHART.JS 2-COLUMN EXECUTIVE ANALYTICS GRID                    */}
+          {/* ============================================================ */}
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Left (5 cols): Domain Achievement Radar / Doughnut Chart */}
+            <div className="lg:col-span-5 bg-surface rounded-card p-6 border border-khu-blue/12 shadow-card flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-khu-silver/30">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-khu-blue flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-khu-gold"></span>
+                    <span>영역별 평균 달성률</span>
+                  </span>
+                  <p className="text-[11px] text-khu-gray mt-0.5">
+                    차트 클릭 시 해당 부총장 영역으로 자동 필터링
+                  </p>
+                </div>
+
+                {/* Radar / Doughnut Toggle */}
+                <div className="inline-flex items-center p-0.5 rounded-btn bg-surface-subtle border border-khu-silver/40 flex-shrink-0">
+                  <button
+                    onClick={() => setDomainChartType('radar')}
+                    className={`inline-flex items-center px-2.5 py-1 rounded-btn text-[11px] font-semibold transition-all ${
+                      domainChartType === 'radar'
+                        ? 'bg-khu-blue text-white shadow-sm'
+                        : 'text-khu-gray hover:text-khu-blue'
+                    }`}
+                  >
+                    <IconRadar /> 레이더
+                  </button>
+                  <button
+                    onClick={() => setDomainChartType('doughnut')}
+                    className={`inline-flex items-center px-2.5 py-1 rounded-btn text-[11px] font-semibold transition-all ${
+                      domainChartType === 'doughnut'
+                        ? 'bg-khu-blue text-white shadow-sm'
+                        : 'text-khu-gray hover:text-khu-blue'
+                    }`}
+                  >
+                    <IconDonut /> 도넛
+                  </button>
+                </div>
+              </div>
+
+              <DomainRadarDonutChart
+                domains={domains}
+                chartType={domainChartType}
+                selectedDomain={selectedDomain}
+                onSelectDomain={setSelectedDomain}
+              />
+
+              {/* Compact domain summary strip */}
+              <div className="mt-4 pt-3 border-t border-khu-silver/25 grid grid-cols-5 gap-1.5 text-center">
+                {domains
+                  .filter((d) => d.name !== '전체')
+                  .map((d) => (
+                    <button
+                      key={d.name}
+                      onClick={() => setSelectedDomain(selectedDomain === d.name ? '전체' : d.name)}
+                      className={`p-1.5 rounded-btn border transition-all ${
+                        selectedDomain === d.name
+                          ? 'bg-khu-red-soft border-khu-red/40'
+                          : 'bg-surface-subtle/60 border-transparent hover:border-khu-blue/25'
+                      }`}
+                    >
+                      <span className="block text-[10px] font-semibold text-khu-gray">{d.name}</span>
+                      <span
+                        className="block text-xs font-extrabold tabular-nums mt-0.5"
+                        style={{ color: getRateColor(d.avgAchievementRate) }}
+                      >
+                        {d.avgAchievementRate}%
+                      </span>
+                    </button>
+                  ))}
+              </div>
+            </div>
+
+            {/* Right (7 cols): Indicator Target vs Actual Comparison Horizontal Bar Chart */}
+            <div className="lg:col-span-7 bg-surface rounded-card p-6 border border-khu-blue/12 shadow-card flex flex-col justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-3 border-b border-khu-silver/30">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-khu-blue flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-khu-red"></span>
+                    <span>지표별 목표 vs 현재 실적 달성률 비교 · {selectedDomain}</span>
+                  </span>
+                  <p className="text-[11px] text-khu-gray mt-0.5">
+                    단위가 상이한 지표를 달성률(%)로 정규화 비교 · 마우스 오버 시 원값(억 원·편·%·명) 표시 · 막대 클릭 시 상세 모달
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 text-[10px] font-semibold text-khu-gray">
+                  <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-khu-blue"></span>양호</span>
+                  <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-khu-gold"></span>주의</span>
+                  <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-khu-red"></span>미흡</span>
+                </div>
+              </div>
+
+              <IndicatorComparisonChart
+                items={filteredIndicators}
+                onSelectIndicator={setDetailIndicator}
+              />
+            </div>
+          </section>
+
+          {/* ============================================================ */}
+          {/* DETAILED INDICATOR LIST: CARDS / COMPACT TABLE + SEARCH/SORT  */}
+          {/* ============================================================ */}
+          <section className="space-y-6 pt-6 border-t border-khu-silver/40">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="space-y-1">
+                <div className="inline-flex items-center space-x-2 text-xs uppercase tracking-widest text-khu-red font-bold">
+                  <span className="w-4 h-[2px] bg-khu-gold inline-block"></span>
+                  <span>Indicator Directory</span>
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-khu-blue">
+                  세부 지표 현황 · {activeDomainLabel}
+                </h2>
+                <p className="text-khu-gray text-sm">
+                  각 지표를 클릭하면 3D 카드 플립 상세 보고서(2026 주차별 추이, 1위 대학 벤치마크, 영역별 비교)가 열립니다.
+                </p>
+              </div>
+
+              {/* View Mode Toggle: Cards vs Table */}
+              <div className="inline-flex items-center p-1 rounded-btn bg-surface-subtle border border-khu-silver/40 self-start md:self-auto">
+                <button
+                  onClick={() => setViewMode('cards')}
+                  className={`flex items-center px-3.5 py-1.5 rounded-btn text-xs font-medium transition-all ${
+                    viewMode === 'cards'
+                      ? 'bg-khu-blue text-white shadow-sm font-semibold'
+                      : 'text-khu-gray hover:text-khu-blue'
+                  }`}
+                >
+                  <IconGrid /> 카드 그리드
+                </button>
+                <button
+                  onClick={() => setViewMode('table')}
+                  className={`flex items-center px-3.5 py-1.5 rounded-btn text-xs font-medium transition-all ${
+                    viewMode === 'table'
+                      ? 'bg-khu-blue text-white shadow-sm font-semibold'
+                      : 'text-khu-gray hover:text-khu-blue'
+                  }`}
+                >
+                  <IconTable /> 컴팩트 테이블
+                </button>
+              </div>
+            </div>
+
+            {/* Search, Sort & Unrated Filter Toolbar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="relative flex-1 max-w-md">
+                <span className="absolute left-3.5 top-2.5 pointer-events-none">
+                  <IconSearch />
+                </span>
+                <input
+                  type="text"
+                  placeholder="지표명, 주관부서, 영역 또는 비고 검색..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-surface border border-khu-silver/55 rounded-btn pl-10 pr-8 py-2.5 text-xs text-ink placeholder-khu-silver focus:outline-none focus:border-khu-blue focus:ring-2 focus:ring-khu-blue/15 transition-all shadow-sm"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-3 top-2.5 text-xs text-khu-gray hover:text-khu-red transition-colors"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                {activeStats.dist['목표없음'] > 0 && (
+                  <label className="inline-flex items-center gap-1.5 text-xs text-khu-gray cursor-pointer select-none bg-surface px-3 py-2 rounded-btn border border-khu-silver/50">
+                    <input
+                      type="checkbox"
+                      checked={hideUnrated}
+                      onChange={(e) => setHideUnrated(e.target.checked)}
+                      className="rounded text-khu-blue focus:ring-khu-blue"
+                    />
+                    <span>목표 설정 지표만</span>
+                  </label>
+                )}
+
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  aria-label="지표 정렬 기준"
+                  className="bg-surface border border-khu-silver/55 rounded-btn px-3 py-2 text-xs font-medium text-ink-soft focus:outline-none focus:border-khu-blue shadow-sm"
+                >
+                  <option value="default">시트 기본순</option>
+                  <option value="rate-desc">달성률 높은순</option>
+                  <option value="rate-asc">달성률 낮은순</option>
+                  <option value="name">지표명 가나다순</option>
+                </select>
+
+                <span className="text-xs font-semibold text-khu-blue bg-khu-blue-soft px-3 py-2 rounded-btn">
+                  표시 {filteredIndicators.length}건
+                </span>
+              </div>
+            </div>
+
+            {/* Cards Grid or Compact Table */}
+            {loading && allIndicators.length === 0 ? (
+              <div className="py-16 text-center text-sm text-khu-gray bg-surface rounded-card border border-khu-blue/10">
+                고정과제 데이터를 불러오는 중입니다...
+              </div>
+            ) : filteredIndicators.length === 0 ? (
+              <div className="py-16 text-center text-sm text-khu-gray bg-surface rounded-card border border-khu-blue/10">
+                검색 또는 필터 조건에 해당하는 지표가 없습니다.
+              </div>
+            ) : viewMode === 'cards' ? (
+              <div ref={cardsGridRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {filteredIndicators.map((item) => {
+                  const isExceeded = item.achievementRate !== null && item.achievementRate >= 100;
+                  const topBarClass =
+                    item.achievementRate === null
+                      ? 'bg-khu-silver'
+                      : item.achievementRate >= 80
+                      ? 'bg-khu-blue'
+                      : item.achievementRate >= 50
+                      ? 'bg-khu-gold'
+                      : 'bg-khu-red';
+
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => setDetailIndicator(item)}
+                      className="ft-indicator-card bg-surface rounded-card p-5 border border-khu-blue/12 shadow-card interactive-card hover:shadow-card-hover hover:border-khu-gold cursor-pointer flex flex-col justify-between space-y-4 group relative overflow-hidden"
+                    >
+                      <div className={`absolute top-0 left-0 right-0 h-1 ${topBarClass} opacity-80 group-hover:opacity-100 transition-opacity`}></div>
+
+                      <div>
+                        {/* Card Top Meta Row */}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-khu-blue-soft text-khu-blue">
+                              {item.domain}{item.scope && item.scope !== item.domain ? ` · ${item.scope}` : ''}
+                            </span>
+                            <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-surface-subtle text-khu-gray">
+                              {item.typeLabel}
+                            </span>
+                            {isExceeded && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-khu-gold-soft text-khu-gold-dark border border-khu-gold/50">
+                                ★ 초과달성
+                              </span>
+                            )}
+                          </div>
+                          <FixedStatusBadge tier={item.statusTier} rate={item.achievementRate} />
+                        </div>
+
+                        {/* Title + Ring */}
+                        <div className="mt-3.5 flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="font-bold text-base text-ink group-hover:text-khu-blue transition-colors leading-snug break-keep">
+                              {item.indicator}
+                            </h3>
+                            <p className="text-[11px] text-khu-gray mt-1 truncate">
+                              {item.department}
+                            </p>
+                          </div>
+
+                          {item.achievementRate !== null ? (
+                            <ProgressRing progress={Math.round(item.achievementRate)} size={54} strokeWidth={5} goodThreshold={80} />
+                          ) : (
+                            <div className="w-[54px] h-[54px] rounded-full border-2 border-dashed border-khu-silver/70 flex items-center justify-center text-[10px] font-semibold text-khu-gray flex-shrink-0">
+                              미설정
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Current vs Target Comparison Strip */}
+                        <div className="mt-4 grid grid-cols-2 gap-2.5 p-3 rounded-btn bg-surface-subtle/75 border border-khu-silver/30">
+                          <div>
+                            <span className="text-[10px] font-semibold text-khu-gray block">현재 실적</span>
+                            <span className="text-sm font-extrabold text-khu-blue tabular-nums mt-0.5 block">
+                              {item.currentRaw}
+                            </span>
+                            <div className="mt-1">
+                              <DeltaBadge raw={item.deltaRaw} direction={item.deltaDirection} />
+                            </div>
+                          </div>
+                          <div className="border-l border-khu-silver/35 pl-2.5">
+                            <span className="text-[10px] font-semibold text-khu-gray block">2026 목표</span>
+                            <span className="text-sm font-bold text-ink-soft tabular-nums mt-0.5 block">
+                              {item.targetRaw}
+                            </span>
+                            <span className="text-[10px] text-khu-gray mt-1 block">
+                              2025: <strong className="text-ink-soft font-semibold">{item.prevYearRaw}</strong>
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Achievement Bar */}
+                        {item.achievementRate !== null && (
+                          <div className="mt-3">
+                            <div className="flex justify-between text-[11px] mb-1">
+                              <span className="text-khu-gray font-medium">목표 달성 비율</span>
+                              <span className="font-mono font-bold text-khu-blue tabular-nums">
+                                {item.achievementRateRaw}
+                              </span>
+                            </div>
+                            <div className="w-full h-2 rounded-pill bg-surface-subtle overflow-hidden">
+                              <div
+                                className={`h-full rounded-pill ${getFixedBarGradientClass(item.achievementRate)}`}
+                                style={{ width: `${Math.min(item.achievementRate, 100)}%` }}
+                              ></div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Card Footer */}
+                      <div className="pt-3 border-t border-khu-silver/30 flex items-center justify-between text-[11px]">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <MiniSparkline points={item.trend2026} rate={item.achievementRate} />
+                          {!item.trend2026?.length && item.note && (
+                            <span className="text-khu-gray truncate">{item.note.replace(/\n/g, ' ')}</span>
+                          )}
+                        </div>
+                        <span className="font-semibold text-khu-red flex-shrink-0 group-hover:translate-x-1 transition-transform">
+                          상세보기 →
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              /* Compact Executive Table Mode */
+              <div className="bg-surface rounded-card border border-khu-blue/12 shadow-card overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-surface-subtle/90 border-b border-khu-silver/40 text-[11px] font-bold text-khu-blue uppercase tracking-wider">
+                        <th className="py-3 px-3.5 whitespace-nowrap">지표</th>
+                        <th className="py-3 px-2.5 whitespace-nowrap">주관부서</th>
+                        <th className="py-3 px-2.5 whitespace-nowrap">영역</th>
+                        <th className="py-3 px-2.5 whitespace-nowrap text-right">현재 실적</th>
+                        <th className="py-3 px-2.5 whitespace-nowrap text-center">전차 대비</th>
+                        <th className="py-3 px-2.5 whitespace-nowrap text-right hidden lg:table-cell">2025 결과</th>
+                        <th className="py-3 px-2.5 whitespace-nowrap text-right">2026 목표</th>
+                        <th className="py-3 px-3 whitespace-nowrap text-right">달성률</th>
+                        <th className="py-3 px-3 whitespace-nowrap text-center">상태</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-khu-silver/25 text-xs">
+                      {filteredIndicators.map((item) => (
+                        <tr
+                          key={item.id}
+                          onClick={() => setDetailIndicator(item)}
+                          className="hover:bg-khu-blue-soft/40 cursor-pointer transition-colors group"
+                        >
+                          <td className="py-3 px-3.5 font-bold text-ink group-hover:text-khu-blue max-w-[220px]">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="truncate" title={item.indicator}>{item.indicator}</span>
+                              {item.achievementRate !== null && item.achievementRate >= 100 && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-khu-gold-soft text-khu-gold-dark flex-shrink-0">★</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-2.5 text-khu-gray max-w-[155px]">
+                            <span className="block truncate" title={item.department}>{item.department}</span>
+                          </td>
+                          <td className="py-3 px-2.5 whitespace-nowrap">
+                            <span className="px-2 py-0.5 rounded bg-khu-blue-soft text-khu-blue font-semibold text-[11px]">
+                              {item.domain}
+                            </span>
+                            {item.scope !== item.domain && (
+                              <span className="ml-1 text-[11px] text-khu-gray">{item.scope}</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-2.5 text-right font-bold text-khu-blue tabular-nums whitespace-nowrap">
+                            {item.currentRaw}
+                          </td>
+                          <td className="py-3 px-2.5 text-center whitespace-nowrap">
+                            <DeltaBadge raw={item.deltaRaw} direction={item.deltaDirection} />
+                          </td>
+                          <td className="py-3 px-2.5 text-right text-khu-gray tabular-nums whitespace-nowrap hidden lg:table-cell">
+                            {item.prevYearRaw}
+                          </td>
+                          <td className="py-3 px-2.5 text-right font-semibold text-ink-soft tabular-nums whitespace-nowrap">
+                            {item.targetRaw}
+                          </td>
+                          <td className="py-3 px-3 text-right whitespace-nowrap">
+                            {item.achievementRate !== null ? (
+                              <div className="inline-flex items-center gap-2 justify-end">
+                                <div className="w-14 h-1.5 rounded-pill bg-surface-subtle overflow-hidden hidden xl:block">
+                                  <div
+                                    className={`h-full rounded-pill ${getFixedBarGradientClass(item.achievementRate)}`}
+                                    style={{ width: `${Math.min(item.achievementRate, 100)}%` }}
+                                  ></div>
+                                </div>
+                                <span
+                                  className="font-mono font-extrabold tabular-nums"
+                                  style={{ color: getRateColor(item.achievementRate) }}
+                                >
+                                  {item.achievementRateRaw}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-khu-silver text-[11px]">{item.achievementRateRaw}</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 text-center whitespace-nowrap">
+                            <FixedStatusBadge tier={item.statusTier} rate={item.achievementRate} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* ============================================================ */}
+          {/* 3D FLIP MODAL A: STATUS TIER FILTERED INDICATORS              */}
+          {/* ============================================================ */}
+          <FlipModal
+            isOpen={!!statusModalTier}
+            onClose={() => setStatusModalTier(null)}
+            maxWidthClass="max-w-2xl"
+          >
+            {(closeModal) => (
+              <>
+                <div className="p-6 border-b border-khu-silver/35 flex items-center justify-between bg-surface-subtle/70">
+                  <div className="flex items-center space-x-3">
+                    <FixedStatusBadge tier={statusModalTier} rate={statusModalTier === '목표없음' ? null : 80} />
+                    <h3 className="text-xl font-bold text-khu-blue">
+                      {statusModalTier} 고정과제 지표 ({selectedDomain})
+                    </h3>
+                    <span className="text-xs font-semibold text-khu-gray">
+                      ({statusModalItems.length}건)
+                    </span>
+                  </div>
+                  <button
+                    onClick={closeModal}
+                    className="p-1.5 rounded-full hover:bg-khu-red-soft transition-colors"
+                  >
+                    <IconClose />
+                  </button>
+                </div>
+
+                <div className="p-6 overflow-y-auto space-y-2.5 divide-y divide-khu-silver/25">
+                  {statusModalItems.length === 0 ? (
+                    <p className="text-center text-sm text-khu-gray py-8">해당 등급에 속하는 지표가 없습니다.</p>
+                  ) : (
+                    statusModalItems.map((item, idx) => (
+                      <div
+                        key={item.id}
+                        onClick={() => setDetailIndicator(item)}
+                        style={{ animationDelay: `${Math.min(100 + idx * 35, 420)}ms` }}
+                        className="pt-3 first:pt-0 cursor-pointer hover:bg-khu-blue-soft/45 p-3 rounded-btn transition-all hover:translate-x-1 animate-modal-item"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-khu-blue">
+                            {item.domain} · {item.scope} <span className="text-khu-gray font-normal">({item.department})</span>
+                          </span>
+                          <span
+                            className="text-xs font-mono font-extrabold tabular-nums"
+                            style={{ color: getRateColor(item.achievementRate) }}
+                          >
+                            {item.achievementRateRaw}
+                          </span>
+                        </div>
+                        <h4 className="font-bold text-sm text-ink mt-1">{item.indicator}</h4>
+                        <div className="flex items-center gap-3 text-xs text-khu-gray mt-1">
+                          <span>현재: <strong className="text-ink-soft">{item.currentRaw}</strong></span>
+                          <span>목표: <strong className="text-ink-soft">{item.targetRaw}</strong></span>
+                          {item.deltaRaw && item.deltaRaw !== '-' && (
+                            <DeltaBadge raw={item.deltaRaw} direction={item.deltaDirection} />
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="p-4 border-t border-khu-silver/35 bg-surface-subtle/60 flex justify-end">
+                  <button
+                    onClick={closeModal}
+                    className="px-5 py-2 rounded-btn bg-khu-blue text-white text-xs font-semibold hover:bg-khu-blue-bright transition-colors"
+                  >
+                    닫기
+                  </button>
+                </div>
+              </>
+            )}
+          </FlipModal>
+
+          {/* ============================================================ */}
+          {/* 3D FLIP MODAL B: INDICATOR FULL DETAIL DRILLDOWN              */}
+          {/* ============================================================ */}
+          <FlipModal
+            isOpen={!!detailIndicator}
+            onClose={() => setDetailIndicator(null)}
+            maxWidthClass="max-w-3xl"
+            zIndexClass="z-[60]"
+          >
+            {(closeModal) =>
+              detailIndicator && (
+                <>
+                  <div className="p-6 border-b border-khu-silver/35 flex items-start justify-between bg-surface-subtle/75">
+                    <div className="space-y-1.5 pr-6">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-semibold text-khu-blue bg-khu-blue-soft px-2.5 py-0.5 rounded">
+                          {detailIndicator.domain} · {detailIndicator.scope}
+                        </span>
+                        <span className="text-khu-silver">·</span>
+                        <span className="text-khu-gray font-semibold">{detailIndicator.department}</span>
+                        <span className="text-khu-silver">·</span>
+                        <FixedStatusBadge tier={detailIndicator.statusTier} rate={detailIndicator.achievementRate} />
+                        {detailIndicator.achievementRate !== null && detailIndicator.achievementRate >= 100 && (
+                          <span className="px-2 py-0.5 rounded-pill text-[11px] font-bold bg-khu-gold-soft text-khu-gold-dark border border-khu-gold/50">
+                            ★ 목표 초과 달성
+                          </span>
+                        )}
+                      </div>
+                      <h2 className="text-2xl sm:text-3xl font-extrabold text-khu-blue tracking-tight leading-snug">
+                        {detailIndicator.indicator}
+                      </h2>
+                    </div>
+                    <button
+                      onClick={closeModal}
+                      className="p-1.5 rounded-full hover:bg-khu-red-soft flex-shrink-0 transition-colors"
+                    >
+                      <IconClose />
+                    </button>
+                  </div>
+
+                  <div className="p-6 overflow-y-auto space-y-6">
+                    {/* 4-Column Metric Strip */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 animate-modal-item" style={{ animationDelay: '120ms' }}>
+                      <div className="bg-khu-blue-soft/65 p-3.5 rounded-btn border border-khu-blue/15">
+                        <span className="text-[11px] font-semibold text-khu-gray block">목표 달성 비율</span>
+                        <span
+                          className="text-2xl font-extrabold mt-1 block tabular-nums"
+                          style={{ color: getRateColor(detailIndicator.achievementRate) }}
+                        >
+                          {detailIndicator.achievementRate !== null ? (
+                            <AnimatedNumber value={detailIndicator.achievementRate} decimals={1} suffix="%" duration={650} />
+                          ) : (
+                            <span className="text-sm text-khu-gray">미설정</span>
+                          )}
+                        </span>
+                      </div>
+                      <div className="bg-surface-subtle p-3.5 rounded-btn border border-khu-silver/35">
+                        <span className="text-[11px] font-semibold text-khu-gray block">현재 실적</span>
+                        <span className="font-extrabold text-base text-khu-blue mt-1.5 block tabular-nums">
+                          {detailIndicator.currentRaw}
+                        </span>
+                        <div className="mt-1">
+                          <DeltaBadge raw={detailIndicator.deltaRaw} direction={detailIndicator.deltaDirection} />
+                        </div>
+                      </div>
+                      <div className="bg-surface-subtle p-3.5 rounded-btn border border-khu-silver/35">
+                        <span className="text-[11px] font-semibold text-khu-gray block">2026 목표</span>
+                        <span className="font-bold text-base text-ink mt-1.5 block tabular-nums">
+                          {detailIndicator.targetRaw}
+                        </span>
+                      </div>
+                      <div className="bg-surface-subtle p-3.5 rounded-btn border border-khu-silver/35">
+                        <span className="text-[11px] font-semibold text-khu-gray block">2025 결과</span>
+                        <span className="font-bold text-base text-ink-soft mt-1.5 block tabular-nums">
+                          {detailIndicator.prevYearRaw}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Visual Achievement Gauge Bar */}
+                    {detailIndicator.achievementRate !== null && (
+                      <div className="p-4 rounded-btn bg-surface border border-khu-blue/12 space-y-2 animate-modal-item" style={{ animationDelay: '180ms' }}>
+                        <div className="flex justify-between text-xs font-semibold">
+                          <span className="text-khu-blue">목표 대비 달성 게이지</span>
+                          <span className="font-mono font-bold text-khu-blue">{detailIndicator.achievementRateRaw}</span>
+                        </div>
+                        <div className="relative w-full h-3.5 rounded-pill bg-surface-subtle overflow-hidden">
+                          <div
+                            className={`h-full rounded-pill bar-fill-motion ${getFixedBarGradientClass(detailIndicator.achievementRate)}`}
+                            style={{ width: `${Math.min(detailIndicator.achievementRate, 100)}%` }}
+                          ></div>
+                          {/* 80% Marker */}
+                          <div className="absolute top-0 bottom-0 left-[80%] w-[2px] bg-white/80"></div>
+                        </div>
+                        <div className="flex justify-between text-[10px] text-khu-gray font-medium">
+                          <span>0%</span>
+                          <span>주의 50%</span>
+                          <span className="text-khu-blue font-semibold">양호 80%</span>
+                          <span className="text-khu-gold-dark font-bold">목표 100%</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 2026 Bi-weekly Trend Chart */}
+                    <IndicatorTrendChart indicator={detailIndicator} />
+
+                    {/* Complete Sheet Metadata Fields */}
+                    <div className="p-4 rounded-btn bg-surface-subtle/75 border border-khu-blue/10 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs animate-modal-item" style={{ animationDelay: '300ms' }}>
+                      <div>
+                        <span className="text-khu-gray font-semibold block mb-0.5">지표 유형 (Type)</span>
+                        <span className="font-bold text-ink">{detailIndicator.typeLabel} ({detailIndicator.type})</span>
+                      </div>
+                      <div>
+                        <span className="text-khu-gray font-semibold block mb-0.5">입력 방식</span>
+                        <span className="font-bold text-khu-blue">{detailIndicator.inputMode}</span>
+                      </div>
+                      <div>
+                        <span className="text-khu-gray font-semibold block mb-0.5">2025 평가 (2024학년도) 지표 1위 대학</span>
+                        <span className="font-bold text-khu-gold-dark">
+                          {detailIndicator.topUniversity || '정보 없음'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-khu-gray font-semibold block mb-0.5">비고 (데이터 기준)</span>
+                        <span className="text-ink whitespace-pre-line break-keep">
+                          {detailIndicator.note || '별도 비고 없음'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Sibling Domain Breakdown Table (when indicator spans multiple domains) */}
+                    {siblingIndicators.length > 1 && (
+                      <div className="space-y-2 animate-modal-item" style={{ animationDelay: '350ms' }}>
+                        <h4 className="text-xs uppercase tracking-wider text-khu-blue font-bold">
+                          동일 지표 영역별 비교 ({siblingIndicators.length}개 행)
+                        </h4>
+                        <div className="rounded-btn border border-khu-silver/40 overflow-hidden">
+                          <table className="w-full text-xs text-left">
+                            <thead className="bg-surface-subtle text-[11px] text-khu-gray">
+                              <tr>
+                                <th className="py-2 px-3">영역 / 구분</th>
+                                <th className="py-2 px-3">지표명</th>
+                                <th className="py-2 px-3 text-right">현재</th>
+                                <th className="py-2 px-3 text-right">2026 목표</th>
+                                <th className="py-2 px-3 text-right">달성률</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-khu-silver/25">
+                              {siblingIndicators.map((sib) => {
+                                const isCurrent = sib.id === detailIndicator.id;
+                                return (
+                                  <tr
+                                    key={sib.id}
+                                    onClick={() => setDetailIndicator(sib)}
+                                    className={`cursor-pointer transition-colors ${
+                                      isCurrent ? 'bg-khu-blue-soft/65 font-bold' : 'hover:bg-surface-subtle/60'
+                                    }`}
+                                  >
+                                    <td className="py-2 px-3 whitespace-nowrap text-khu-blue font-semibold">
+                                      {sib.domain} ({sib.scope})
+                                    </td>
+                                    <td className="py-2 px-3 text-ink">{sib.indicator}</td>
+                                    <td className="py-2 px-3 text-right tabular-nums">{sib.currentRaw}</td>
+                                    <td className="py-2 px-3 text-right tabular-nums text-khu-gray">{sib.targetRaw}</td>
+                                    <td
+                                      className="py-2 px-3 text-right font-mono font-bold tabular-nums"
+                                      style={{ color: getRateColor(sib.achievementRate) }}
+                                    >
+                                      {sib.achievementRateRaw}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="p-4 border-t border-khu-silver/35 bg-surface-subtle/60 flex justify-between items-center">
+                    <span className="text-xs text-khu-gray font-mono">
+                      Google Sheets 행 #{detailIndicator.rowNumber} · {fixedData?.updateWeek || ''}
+                    </span>
+                    <button
+                      onClick={closeModal}
+                      className="px-5 py-2 rounded-btn bg-khu-red text-white text-xs font-semibold hover:bg-khu-red-bar transition-colors shadow-sm"
+                    >
+                      확인 완료
+                    </button>
+                  </div>
+                </>
+              )
+            }
+          </FlipModal>
+        </main>
+      );
+    }
+
     // --- MAIN APP COMPONENT ---
     function DashboardApp() {
+      const getViewFromPath = () => {
+        const p = window.location.pathname || '/';
+        return /^\/fixed-tasks\/?$/.test(p) ? 'fixed' : 'generated';
+      };
+
+      const [activeView, setActiveView] = useState(getViewFromPath);
+      const [isFlipping, setIsFlipping] = useState(false);
+      const pageFlipRef = useRef(null);
+      const flipSheenRef = useRef(null);
+      const flipTimelineRef = useRef(null);
+
+      // Fixed Tasks (Google Sheets) state
+      const [fixedData, setFixedData] = useState(null);
+      const [fixedLoading, setFixedLoading] = useState(true);
+      const [fixedSyncing, setFixedSyncing] = useState(false);
+      const [showSheetsHelpModal, setShowSheetsHelpModal] = useState(false);
+
       const [data, setData] = useState({
         lastUpdated: new Date().toISOString(),
         totalTasks: 32,
@@ -1125,13 +3029,196 @@
       const [searchQuery, setSearchQuery] = useState('');
       const [motionCycle, setMotionCycle] = useState(0);
 
-      const [deptSectionRef, deptSectionVisible] = useScrollReveal(0.05);
-      const [upperSectionRef, upperSectionVisible] = useScrollReveal(0.05);
+      const [deptSectionRef, deptSectionVisible] = useScrollReveal(0.05, activeView);
+      const [upperSectionRef, upperSectionVisible] = useScrollReveal(0.05, activeView);
 
       const showToast = (msg) => {
         setToastMsg(msg);
         setTimeout(() => setToastMsg(''), 3500);
       };
+
+      const loadFixedTasksData = async (forceRefresh = false) => {
+        if (forceRefresh) setFixedSyncing(true);
+        try {
+          const ts = Date.now();
+          const url = forceRefresh ? `/api/fixed-tasks?refresh=true&_t=${ts}` : `/api/fixed-tasks?_t=${ts}`;
+          const res = await fetch(url, { cache: 'no-store' });
+          if (res.ok) {
+            const json = await res.json();
+            if (json && json.indicators) {
+              setFixedData(json);
+              if (forceRefresh) {
+                showToast(
+                  json.source === 'live-google-sheets'
+                    ? `⚡ Google Sheets 실시간 동기화 완료 (${json.updateWeek || '최신'})`
+                    : '📁 Google Sheets 연결 불가 — 로컬 스냅샷으로 표시됩니다.'
+                );
+              }
+              return;
+            }
+          }
+          const staticRes = await fetch(`/data/fixed-tasks-data.json?_t=${ts}`, { cache: 'no-store' });
+          if (staticRes.ok) {
+            const staticJson = await staticRes.json();
+            setFixedData({ ...staticJson, source: 'local-snapshot' });
+            if (forceRefresh) {
+              showToast('📁 로컬 스냅샷 데이터로 표시됩니다.');
+            }
+          }
+        } catch (err) {
+          try {
+            const staticRes = await fetch(`/data/fixed-tasks-data.json?_t=${Date.now()}`, { cache: 'no-store' });
+            if (staticRes.ok) {
+              const staticJson = await staticRes.json();
+              setFixedData({ ...staticJson, source: 'local-snapshot', liveError: err?.message });
+            }
+          } catch (e) {}
+        } finally {
+          setFixedLoading(false);
+          setFixedSyncing(false);
+        }
+      };
+
+      // Sync document title when activeView changes
+      useEffect(() => {
+        document.title =
+          activeView === 'fixed'
+            ? '경희대학교 고정과제 현황 — 부총장 관할 영역별 경영목표 모니터링'
+            : '학무부총장(서울) 생성과제 관리 — 부서별 연간 업무추진 현황 모니터링';
+      }, [activeView]);
+
+      // GSAP Silky 3D Page Turn Transition + history.pushState
+      const flipToView = useCallback((targetView, options = {}) => {
+        const { pushHistory = true, anchorId = null } = options;
+        const targetPath = targetView === 'fixed' ? '/fixed-tasks' : '/';
+
+        if (targetView === activeView) {
+          if (anchorId) {
+            const el = document.getElementById(anchorId);
+            if (el) el.scrollIntoView({ behavior: 'smooth' });
+          } else {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+          return;
+        }
+
+        if (pushHistory && window.location.pathname !== targetPath) {
+          window.history.pushState({ view: targetView }, '', targetPath);
+        }
+
+        const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const pageEl = pageFlipRef.current;
+        const sheenEl = flipSheenRef.current;
+
+        const finishScroll = () => {
+          if (anchorId) {
+            setTimeout(() => {
+              const el = document.getElementById(anchorId);
+              if (el) el.scrollIntoView({ behavior: 'smooth' });
+            }, 90);
+          } else {
+            window.scrollTo({ top: 0, behavior: 'instant' });
+          }
+        };
+
+        if (reducedMotion || typeof window.gsap === 'undefined' || !pageEl) {
+          setActiveView(targetView);
+          finishScroll();
+          return;
+        }
+
+        const gsap = window.gsap;
+        if (flipTimelineRef.current) {
+          flipTimelineRef.current.kill();
+          flipTimelineRef.current = null;
+        }
+
+        setIsFlipping(true);
+        const dir = targetView === 'fixed' ? 1 : -1;
+        // Anchor 3D pivot at the user's current visible viewport center (prevents tall-page distortion)
+        const exitOriginY = Math.round(window.scrollY + window.innerHeight * 0.42);
+        const enterOriginY = Math.round(window.innerHeight * 0.42);
+
+        const exitTl = gsap.timeline({
+          onComplete: () => {
+            setActiveView(targetView);
+            finishScroll();
+
+            // Wait two animation frames so React + Chart.js finish layout before smooth entrance
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                const enterTl = gsap.timeline({
+                  onComplete: () => {
+                    gsap.set(pageEl, { clearProps: 'transform,opacity,filter' });
+                    if (sheenEl) gsap.set(sheenEl, { opacity: 0, xPercent: -120 });
+                    flipTimelineRef.current = null;
+                    setIsFlipping(false);
+                  },
+                });
+                flipTimelineRef.current = enterTl;
+
+                enterTl.fromTo(
+                  pageEl,
+                  {
+                    rotateY: dir * 18,
+                    z: -70,
+                    x: dir * 24,
+                    scale: 0.975,
+                    opacity: 0,
+                    filter: 'blur(2px)',
+                    transformOrigin: `50% ${enterOriginY}px`,
+                  },
+                  {
+                    rotateY: 0,
+                    z: 0,
+                    x: 0,
+                    scale: 1,
+                    opacity: 1,
+                    filter: 'blur(0px)',
+                    duration: 0.44,
+                    ease: 'power3.out',
+                    force3D: true,
+                  }
+                );
+              });
+            });
+          },
+        });
+
+        flipTimelineRef.current = exitTl;
+
+        exitTl.to(pageEl, {
+          rotateY: dir * -18,
+          z: -70,
+          x: dir * -24,
+          scale: 0.975,
+          opacity: 0,
+          filter: 'blur(2px)',
+          transformOrigin: `50% ${exitOriginY}px`,
+          duration: 0.26,
+          ease: 'power2.in',
+          force3D: true,
+        });
+
+        if (sheenEl) {
+          exitTl.fromTo(
+            sheenEl,
+            { opacity: 0, xPercent: dir > 0 ? -110 : 110 },
+            { opacity: 0.34, xPercent: dir > 0 ? 110 : -110, duration: 0.52, ease: 'sine.inOut' },
+            0.05
+          );
+        }
+      }, [activeView]);
+
+      // Browser Back/Forward synchronization
+      useEffect(() => {
+        const onPopState = () => {
+          const nextView = getViewFromPath();
+          flipToView(nextView, { pushHistory: false });
+        };
+        window.addEventListener('popstate', onPopState);
+        return () => window.removeEventListener('popstate', onPopState);
+      }, [flipToView]);
 
       const loadData = async (forceRefresh = false) => {
         if (forceRefresh) setSyncing(true);
@@ -1191,9 +3278,11 @@
 
       useEffect(() => {
         loadData(false);
+        loadFixedTasksData(false);
       }, []);
 
       const isLive = data.source === 'live-notion-api';
+      const isFixedLive = fixedData?.source === 'live-google-sheets';
 
       // Sorted Departments based on user's exact specification:
       // 전체, 교무팀, 학사지원팀, 연구진흥팀, 산학협력단, 일반대학원, 입학처, 미래인재센터, 교수학습개발원
@@ -1265,6 +3354,9 @@
             </div>
           )}
 
+          {/* GSAP 3D FLIP SPECULAR SHEEN OVERLAY */}
+          <div ref={flipSheenRef} className="page-flip-sheen" aria-hidden="true"></div>
+
           {/* STICKY TOP NAVIGATION BAR (Kyung Hee Official Brand Header) */}
           <header className="sticky top-0 z-30 bg-surface/92 backdrop-blur-md border-b border-khu-blue/10 shadow-nav">
             {/* Kyung Hee Official 3-Color Signature Bar */}
@@ -1274,11 +3366,18 @@
               <div className="w-[40%] bg-khu-blue"></div>
             </div>
 
-            <div className="max-w-[1360px] mx-auto px-6 h-16 flex items-center justify-between">
+            <div className="max-w-[1360px] mx-auto px-6 h-16 flex items-center justify-between gap-2">
 
               {/* Top-Left Logo + Header Title */}
               <div className="flex items-center space-x-3.5 min-w-0">
-                <a href="#overview" className="flex items-center space-x-3 group flex-shrink-0">
+                <a
+                  href="/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    flipToView('generated', { anchorId: 'overview' });
+                  }}
+                  className="flex items-center space-x-3 group flex-shrink-0"
+                >
                   <div className="relative w-10 h-10 flex items-center justify-center animate-crest">
                     <img
                       src="/khu-logo.png"
@@ -1288,10 +3387,12 @@
                   </div>
                   <div className="flex flex-col">
                     <span className="text-[15px] sm:text-base font-bold tracking-tight text-khu-blue leading-tight group-hover:text-khu-red transition-colors">
-                      학무부총장(서울) 생성과제 관리
+                      {activeView === 'fixed' ? '부총장 관할 고정과제 관리' : '학무부총장(서울) 생성과제 관리'}
                     </span>
                     <span className="text-[11px] font-medium text-khu-gray tracking-tight hidden sm:block">
-                      부서별 연간 업무추진 현황 모니터링
+                      {activeView === 'fixed'
+                        ? '대학 경영목표별 추진 현황 · 실시간 시트 모니터링'
+                        : '부서별 연간 업무추진 현황 모니터링'}
                     </span>
                   </div>
                 </a>
@@ -1300,45 +3401,144 @@
               {/* Navigation Links & Live Actions */}
               <div className="flex items-center space-x-2 sm:space-x-3">
                 <nav className="hidden md:flex items-center space-x-1">
-                  <a href="#overview" className="px-3 py-1.5 rounded-btn text-xs font-medium text-khu-gray hover:text-khu-blue hover:bg-khu-blue-soft transition-colors">
+                  <a
+                    href="#overview"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      flipToView('generated', { anchorId: 'overview' });
+                    }}
+                    className={`px-3 py-1.5 rounded-btn text-xs font-medium transition-colors ${
+                      activeView === 'generated'
+                        ? 'text-khu-blue hover:bg-khu-blue-soft'
+                        : 'text-khu-gray hover:text-khu-blue hover:bg-khu-blue-soft'
+                    }`}
+                  >
                     전체 개요
                   </a>
-                  <a href="#departments" className="px-3 py-1.5 rounded-btn text-xs font-medium text-khu-gray hover:text-khu-blue hover:bg-khu-blue-soft transition-colors">
+                  <a
+                    href="#departments"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      flipToView('generated', { anchorId: 'departments' });
+                    }}
+                    className="px-3 py-1.5 rounded-btn text-xs font-medium text-khu-gray hover:text-khu-blue hover:bg-khu-blue-soft transition-colors"
+                  >
                     부서별 현황
                   </a>
-                  <a href="#upper-tasks" className="px-3 py-1.5 rounded-btn text-xs font-medium text-khu-gray hover:text-khu-blue hover:bg-khu-blue-soft transition-colors">
+                  <a
+                    href="#upper-tasks"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      flipToView('generated', { anchorId: 'upper-tasks' });
+                    }}
+                    className="px-3 py-1.5 rounded-btn text-xs font-medium text-khu-gray hover:text-khu-blue hover:bg-khu-blue-soft transition-colors"
+                  >
                     상위과제별 현황
                   </a>
+                  <span className="h-4 w-[1px] bg-khu-silver/50 mx-1" aria-hidden="true"></span>
+                  <button
+                    type="button"
+                    onClick={() => flipToView('fixed')}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-pill text-xs font-bold transition-all active:scale-95 border ${
+                      activeView === 'fixed'
+                        ? 'bg-khu-blue text-white border-khu-blue shadow-sm'
+                        : 'bg-khu-gold-soft/75 text-khu-blue border-khu-gold/55 hover:bg-khu-blue hover:text-white hover:border-khu-blue'
+                    }`}
+                  >
+                    <IconTarget />
+                    <span>고정과제 현황</span>
+                  </button>
                 </nav>
 
-                {/* Connection Status Pill */}
-                <button
-                  onClick={() => setShowTokenHelpModal(true)}
-                  className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-pill text-[11px] font-semibold border transition-all hover:scale-[1.03] active:scale-95 ${
-                    isLive
-                      ? 'bg-khu-blue-soft text-khu-blue border-khu-blue/25'
-                      : 'bg-surface-subtle text-khu-gray border-khu-silver/50 hover:border-khu-gray'
-                  }`}
-                  title="클릭하여 노션 실시간 연동 상태 확인"
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-khu-red animate-pulse' : 'bg-khu-silver'}`}></span>
-                  <span>{isLive ? '실시간 연동' : '스냅샷 모드'}</span>
-                </button>
+                {/* Connection Status Pill (Context-Aware) */}
+                {activeView === 'fixed' ? (
+                  <button
+                    onClick={() => setShowSheetsHelpModal(true)}
+                    className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-pill text-[11px] font-semibold border transition-all hover:scale-[1.03] active:scale-95 ${
+                      isFixedLive
+                        ? 'bg-khu-blue-soft text-khu-blue border-khu-blue/25'
+                        : 'bg-surface-subtle text-khu-gray border-khu-silver/50 hover:border-khu-gray'
+                    }`}
+                    title="클릭하여 Google Sheets 실시간 연동 상태 확인"
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${isFixedLive ? 'bg-khu-gold animate-pulse' : 'bg-khu-silver'}`}></span>
+                    <span className="hidden sm:inline">{isFixedLive ? '시트 실시간' : '시트 스냅샷'}</span>
+                    <span className="sm:hidden">{isFixedLive ? 'LIVE' : 'SNAP'}</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setShowTokenHelpModal(true)}
+                    className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-pill text-[11px] font-semibold border transition-all hover:scale-[1.03] active:scale-95 ${
+                      isLive
+                        ? 'bg-khu-blue-soft text-khu-blue border-khu-blue/25'
+                        : 'bg-surface-subtle text-khu-gray border-khu-silver/50 hover:border-khu-gray'
+                    }`}
+                    title="클릭하여 노션 실시간 연동 상태 확인"
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-khu-red animate-pulse' : 'bg-khu-silver'}`}></span>
+                    <span className="hidden sm:inline">{isLive ? '실시간 연동' : '스냅샷 모드'}</span>
+                    <span className="sm:hidden">{isLive ? 'LIVE' : 'SNAP'}</span>
+                  </button>
+                )}
 
-                {/* Real-time Refresh Button */}
+                {/* Real-time Refresh Button (Context-Aware) */}
                 <button
-                  onClick={() => loadData(true)}
-                  disabled={syncing}
+                  onClick={() => (activeView === 'fixed' ? loadFixedTasksData(true) : loadData(true))}
+                  disabled={activeView === 'fixed' ? fixedSyncing : syncing}
                   className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-btn bg-khu-red text-white text-xs font-semibold hover:bg-khu-red-bar transition-all hover:shadow-md active:scale-95 disabled:opacity-50"
                 >
-                  <IconRefresh spinning={syncing} />
-                  <span className="hidden sm:inline">{syncing ? '동기화 중...' : '새로고침'}</span>
+                  <IconRefresh spinning={activeView === 'fixed' ? fixedSyncing : syncing} />
+                  <span className="hidden sm:inline">
+                    {(activeView === 'fixed' ? fixedSyncing : syncing) ? '동기화 중...' : '새로고침'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Mobile Sub-Header View Switcher (visible < md) */}
+            <div className="md:hidden border-t border-khu-blue/10 bg-surface-subtle/80 px-4 py-2 flex items-center justify-between gap-2">
+              <div className="inline-flex items-center p-0.5 rounded-pill bg-surface border border-khu-silver/50 w-full">
+                <button
+                  type="button"
+                  onClick={() => flipToView('generated')}
+                  className={`flex-1 py-1.5 rounded-pill text-xs font-bold transition-all ${
+                    activeView === 'generated'
+                      ? 'bg-khu-blue text-white shadow-sm'
+                      : 'text-khu-gray hover:text-khu-blue'
+                  }`}
+                >
+                  생성과제 현황
+                </button>
+                <button
+                  type="button"
+                  onClick={() => flipToView('fixed')}
+                  className={`flex-1 py-1.5 rounded-pill text-xs font-bold transition-all inline-flex items-center justify-center gap-1 ${
+                    activeView === 'fixed'
+                      ? 'bg-khu-red text-white shadow-sm'
+                      : 'text-khu-gray hover:text-khu-blue'
+                  }`}
+                >
+                  <IconTarget />
+                  <span>고정과제 현황</span>
                 </button>
               </div>
             </div>
           </header>
 
-          <main className="flex-1 max-w-[1360px] w-full mx-auto px-6 py-10 space-y-16">
+          {/* 3D PAGE FLIP CONTAINER */}
+          <div className="flex-1 flex flex-col page-flip-perspective">
+            <div ref={pageFlipRef} className={`flex-1 flex flex-col page-flip-surface ${isFlipping ? 'is-flipping' : ''}`}>
+              {activeView === 'fixed' ? (
+                <FixedTasksDashboard
+                  fixedData={fixedData}
+                  loading={fixedLoading}
+                  syncing={fixedSyncing}
+                  onRefresh={() => loadFixedTasksData(true)}
+                  onOpenSyncInfo={() => setShowSheetsHelpModal(true)}
+                  onSwitchToGenerated={() => flipToView('generated')}
+                />
+              ) : (
+                <main className="flex-1 max-w-[1360px] w-full mx-auto px-6 py-10 space-y-16">
 
             {/* ============================================================ */}
             {/* SECTION 1: OVERVIEW / HERO (전체 개요)                         */}
@@ -2059,9 +4259,97 @@
                 </div>
               )}
 
-            </section>
+                </section>
 
-          </main>
+              </main>
+              )}
+            </div>
+          </div>
+
+          {/* ============================================================ */}
+          {/* 3D CARD FLIP MODAL 0: GOOGLE SHEETS SYNC INFO MODAL           */}
+          {/* ============================================================ */}
+          <FlipModal
+            isOpen={showSheetsHelpModal}
+            onClose={() => setShowSheetsHelpModal(false)}
+            maxWidthClass="max-w-xl"
+          >
+            {(closeModal) => (
+              <>
+                <div className="p-6 border-b border-khu-silver/35 flex items-center justify-between bg-surface-subtle/70">
+                  <div>
+                    <h3 className="text-xl font-bold text-khu-blue">
+                      Google Sheets 실시간 연동 현황
+                    </h3>
+                    <p className="text-xs text-khu-gray mt-0.5">
+                      고정과제 현황은 공개 Google Sheets([Evaluation:고정과제])와 실시간 연동됩니다.
+                    </p>
+                  </div>
+                  <button
+                    onClick={closeModal}
+                    className="p-1.5 rounded-full hover:bg-khu-red-soft transition-colors"
+                  >
+                    <IconClose />
+                  </button>
+                </div>
+
+                <div className="p-6 overflow-y-auto space-y-4 text-xs text-ink-soft leading-relaxed">
+                  <div className="p-4 rounded-btn bg-khu-blue-soft/60 space-y-1.5 border border-khu-blue/15 animate-modal-item" style={{ animationDelay: '140ms' }}>
+                    <span className="font-bold text-khu-blue block">
+                      현재 상태: {isFixedLive ? '⚡ Google Sheets 실시간 연동 활성화' : '📁 로컬 스냅샷 폴백 모드'}
+                    </span>
+                    <p className="text-khu-gray">
+                      {isFixedLive
+                        ? '공개 Google Sheets CSV 엔드포인트에서 최신 지표 데이터를 실시간으로 조회하고 있습니다.'
+                        : '네트워크 또는 시트 공개 권한 문제로 로컬 스냅샷(fixed-tasks-data.json)을 표시하고 있습니다.'}
+                    </p>
+                    {!isFixedLive && fixedData?.liveError && (
+                      <p className="text-khu-red font-semibold pt-1 border-t border-khu-red/15">
+                        참고: {fixedData.liveError}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="p-4 rounded-btn bg-surface-subtle/70 border border-khu-silver/40 space-y-1.5 animate-modal-item" style={{ animationDelay: '200ms' }}>
+                    <div className="flex justify-between">
+                      <span className="text-khu-gray font-semibold">시트 탭</span>
+                      <span className="font-mono font-bold text-khu-blue">{fixedData?.sheetName || '[Evaluation:고정과제]'}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-khu-gray font-semibold">업데이트 주차</span>
+                      <span className="font-bold text-ink">{fixedData?.updateWeek || '-'}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-khu-gray font-semibold">데이터 범위</span>
+                      <span className="font-mono text-ink-soft">B8:L8 (헤더) / B9:L+ (데이터)</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-khu-gray font-semibold">문의 부서</span>
+                      <span className="font-semibold text-ink">{fixedData?.contactTeam || '학술진흥팀'}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-4 border-t border-khu-silver/35 bg-surface-subtle/60 flex justify-between items-center">
+                  <button
+                    onClick={() => {
+                      closeModal();
+                      loadFixedTasksData(true);
+                    }}
+                    className="px-4 py-2 rounded-btn bg-khu-red text-white text-xs font-semibold hover:bg-khu-red-bar transition-colors"
+                  >
+                    지금 다시 동기화
+                  </button>
+                  <button
+                    onClick={closeModal}
+                    className="px-5 py-2 rounded-btn bg-khu-blue text-white text-xs font-semibold hover:bg-khu-blue-bright transition-colors"
+                  >
+                    확인
+                  </button>
+                </div>
+              </>
+            )}
+          </FlipModal>
 
           {/* ============================================================ */}
           {/* 3D CARD FLIP MODAL 1: TOKEN HELP MODAL                        */}
@@ -2352,14 +4640,34 @@
               <div className="flex items-center space-x-3.5">
                 <img src="/khu-logo.png" alt="경희대학교 로고" className="w-8 h-8 object-contain opacity-90" />
                 <div>
-                  <p className="font-bold text-khu-blue text-sm">학무부총장(서울) 생성과제 관리 — 부서별 연간 업무추진 현황 모니터링</p>
-                  <p className="text-khu-gray mt-0.5">경희대학교 생성과제 관리 데이터 기반 · Kyung Hee Color System 적용</p>
+                  <p className="font-bold text-khu-blue text-sm">
+                    {activeView === 'fixed'
+                      ? '경희대학교 고정과제 현황 — 부총장 관할 영역별 경영목표 모니터링'
+                      : '학무부총장(서울) 생성과제 관리 — 부서별 연간 업무추진 현황 모니터링'}
+                  </p>
+                  <p className="text-khu-gray mt-0.5">
+                    {activeView === 'fixed'
+                      ? 'Google Sheets([Evaluation:고정과제]) 연동 · Kyung Hee Official Color System 적용'
+                      : '경희대학교 생성과제 관리 데이터 기반 · Kyung Hee Color System 적용'}
+                  </p>
                 </div>
               </div>
               <div className="flex items-center space-x-3 font-medium">
-                <span>데이터 최종 갱신: {new Date(data.lastUpdated).toLocaleDateString('ko-KR')}</span>
-                <span className="text-khu-silver">·</span>
-                <span className="text-khu-blue font-bold">총 과제: {data.totalTasks}건</span>
+                {activeView === 'fixed' ? (
+                  <>
+                    <span>업데이트 기준: {fixedData?.updateWeek || '-'}</span>
+                    <span className="text-khu-silver">·</span>
+                    <span className="text-khu-blue font-bold">
+                      대표 지표: {fixedData?.summary?.totalIndicators || 0}건 (세부 {fixedData?.summary?.totalAllRows || 0}행)
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span>데이터 최종 갱신: {new Date(data.lastUpdated).toLocaleDateString('ko-KR')}</span>
+                    <span className="text-khu-silver">·</span>
+                    <span className="text-khu-blue font-bold">총 과제: {data.totalTasks}건</span>
+                  </>
+                )}
               </div>
             </div>
           </footer>

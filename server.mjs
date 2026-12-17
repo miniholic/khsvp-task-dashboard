@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { fetchLiveDashboardData } from './server/notion.mjs';
+import { fetchLiveFixedTasksData } from './server/sheets.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -47,7 +48,48 @@ const MIME_TYPES = {
 // In-memory cache for fast response (TTL: 60s)
 let cachedData = null;
 let lastCacheTime = 0;
+let cachedFixedTasks = null;
+let lastFixedTasksCacheTime = 0;
 const CACHE_TTL_MS = 60 * 1000;
+
+async function getFixedTasksData(forceRefresh = false) {
+  const now = Date.now();
+
+  if (!forceRefresh && cachedFixedTasks && (now - lastFixedTasksCacheTime < CACHE_TTL_MS)) {
+    return cachedFixedTasks;
+  }
+
+  let liveError = null;
+  try {
+    const live = await fetchLiveFixedTasksData();
+    cachedFixedTasks = live;
+    lastFixedTasksCacheTime = now;
+
+    // Persist to local JSON snapshot as fallback
+    const dataPath = path.join(__dirname, 'public', 'data', 'fixed-tasks-data.json');
+    fs.mkdirSync(path.dirname(dataPath), { recursive: true });
+    fs.writeFileSync(dataPath, JSON.stringify(live, null, 2));
+    return live;
+  } catch (err) {
+    liveError = err?.message || 'Google Sheets live fetch failed';
+    console.error('⚠️ Google Sheets Live Fetch Error:', liveError);
+    console.log('Falling back to fixed-tasks local snapshot...');
+  }
+
+  const fallbackPath = path.join(__dirname, 'public', 'data', 'fixed-tasks-data.json');
+  if (fs.existsSync(fallbackPath)) {
+    const raw = fs.readFileSync(fallbackPath, 'utf8');
+    const parsed = JSON.parse(raw);
+    parsed.source = 'local-snapshot';
+    parsed.liveConfigured = true;
+    parsed.liveError = liveError;
+    cachedFixedTasks = parsed;
+    lastFixedTasksCacheTime = now;
+    return parsed;
+  }
+
+  throw new Error('No fixed tasks data found');
+}
 
 async function getDashboardData(forceRefresh = false) {
   const now = Date.now();
@@ -113,6 +155,20 @@ const server = http.createServer(async (req, res) => {
       lastUpdated: cachedData?.lastUpdated || null,
       totalTasks: cachedData?.totalTasks || 0
     }));
+    return;
+  }
+
+  // API: Fixed Tasks (Google Sheets Live + Snapshot Fallback)
+  if (pathname === '/api/fixed-tasks' || pathname === '/data/fixed-tasks-data.json') {
+    const forceRefresh = reqUrl.searchParams.get('refresh') === 'true';
+    try {
+      const data = await getFixedTasksData(forceRefresh);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(data));
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: err.message }));
+    }
     return;
   }
 
