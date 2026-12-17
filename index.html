@@ -1263,10 +1263,16 @@
       </svg>
     );
 
-    const IconDonut = () => (
+    const IconColumn = () => (
       <svg className="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 20V10m6 10V4m6 16v-7" />
+      </svg>
+    );
+
+    const IconPolar = () => (
+      <svg className="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" strokeWidth="1.8" strokeDasharray="3 2" />
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 12V5a7 7 0 016.5 4.4L12 12zm0 0l4.5 4.5A6.4 6.4 0 0112 18.4V12z" />
       </svg>
     );
 
@@ -1278,12 +1284,156 @@
       </svg>
     );
 
-    // --- CHART.JS 1: DOMAIN ACHIEVEMENT RADAR / DOUGHNUT CHART ---
-    const DomainRadarDonutChart = ({ domains = [], chartType = 'radar', selectedDomain = '전체', onSelectDomain }) => {
+    const IconLayers = () => (
+      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3l9 4.5-9 4.5-9-4.5L12 3zm0 9l9 4.5-9 4.5-9-4.5" />
+      </svg>
+    );
+
+    // --- RANDOM KHU EMBLEM SHOWCASE FOR EXECUTIVE PULSE (7 OFFICIAL EMBLEMS) ---
+    const PULSE_EMBLEMS = [
+      { src: '/logos/pulse-1.png', label: '경희대학교 휘장' },
+      { src: '/logos/pulse-2.png', label: '경희대학교 원형 엠블럼' },
+      { src: '/logos/pulse-3.png', label: '경희대학교 월계관 휘장' },
+      { src: '/logos/pulse-4.png', label: 'KHU 워드마크' },
+      { src: '/logos/pulse-5.png', label: '경희 목련 심볼' },
+      { src: '/logos/pulse-6.png', label: '경희 사자 엠블럼' },
+      { src: '/logos/pulse-7.png', label: '경희 마스코트 쿠옹이' },
+    ];
+
+    const RandomEmblemShowcase = ({ emblems = PULSE_EMBLEMS, size = 86 }) => {
+      const [currentIdx, setCurrentIdx] = useState(() => Math.floor(Math.random() * emblems.length));
+      const imgWrapRef = useRef(null);
+      const auraRef = useRef(null);
+      const currentIdxRef = useRef(currentIdx);
+      const animLockRef = useRef(false);
+
+      useEffect(() => {
+        currentIdxRef.current = currentIdx;
+      }, [currentIdx]);
+
+      // Preload all 7 emblems for flicker-free transitions
+      useEffect(() => {
+        emblems.forEach((item) => {
+          const img = new Image();
+          img.src = item.src;
+        });
+      }, [emblems]);
+
+      const transitionToRandom = useCallback(() => {
+        if (emblems.length < 2 || animLockRef.current) return;
+        let nextIdx = currentIdxRef.current;
+        while (nextIdx === currentIdxRef.current) {
+          nextIdx = Math.floor(Math.random() * emblems.length);
+        }
+
+        const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const wrapEl = imgWrapRef.current;
+        const auraEl = auraRef.current;
+
+        if (reducedMotion || typeof window.gsap === 'undefined' || !wrapEl) {
+          currentIdxRef.current = nextIdx;
+          setCurrentIdx(nextIdx);
+          return;
+        }
+
+        animLockRef.current = true;
+        const gsap = window.gsap;
+
+        const tl = gsap.timeline({
+          onComplete: () => {
+            gsap.set(wrapEl, { clearProps: 'transform,opacity,filter' });
+            animLockRef.current = false;
+          },
+        });
+
+        // 3D Medallion Coin-Flip + Soft Gold Halo Bloom
+        tl.to(wrapEl, {
+          rotateY: -88,
+          scale: 0.84,
+          opacity: 0,
+          filter: 'blur(3px)',
+          duration: 0.28,
+          ease: 'power2.in',
+          force3D: true,
+        });
+
+        if (auraEl) {
+          tl.to(auraEl, { scale: 1.24, opacity: 0.95, duration: 0.28, ease: 'power2.out' }, 0);
+        }
+
+        tl.call(() => {
+          currentIdxRef.current = nextIdx;
+          setCurrentIdx(nextIdx);
+        });
+
+        tl.fromTo(
+          wrapEl,
+          { rotateY: 88, scale: 0.84, opacity: 0, filter: 'blur(3px)' },
+          {
+            rotateY: 0,
+            scale: 1,
+            opacity: 1,
+            filter: 'blur(0px)',
+            duration: 0.44,
+            ease: 'power3.out',
+            force3D: true,
+          }
+        );
+
+        if (auraEl) {
+          tl.to(auraEl, { scale: 1, opacity: 0.65, duration: 0.44, ease: 'power2.out' }, '<');
+        }
+      }, [emblems]);
+
+      useEffect(() => {
+        const interval = setInterval(() => {
+          if (!document.hidden) {
+            transitionToRandom();
+          }
+        }, 3800);
+        return () => clearInterval(interval);
+      }, [transitionToRandom]);
+
+      const activeEmblem = emblems[currentIdx] || emblems[0];
+
+      return (
+        <button
+          type="button"
+          onClick={transitionToRandom}
+          title={`${activeEmblem.label} · 클릭하여 랜덤 전환`}
+          aria-label={`${activeEmblem.label} 랜덤 전환`}
+          style={{ width: size, height: size, perspective: '600px' }}
+          className="relative flex-shrink-0 flex items-center justify-center rounded-2xl bg-gradient-to-br from-khu-blue-soft/65 via-white to-khu-gold-soft/75 border border-khu-gold/30 shadow-inner cursor-pointer group overflow-hidden focus:outline-none focus:ring-2 focus:ring-khu-gold/50"
+        >
+          <div
+            ref={auraRef}
+            className="absolute inset-1 rounded-full pointer-events-none opacity-65 transition-opacity group-hover:opacity-100"
+            style={{
+              background: 'radial-gradient(circle, rgba(192,163,83,0.28) 0%, rgba(13,50,111,0.08) 58%, transparent 78%)',
+            }}
+          ></div>
+          <div
+            ref={imgWrapRef}
+            className="relative z-10 w-full h-full p-2 flex items-center justify-center"
+            style={{ transformStyle: 'preserve-3d', backfaceVisibility: 'hidden' }}
+          >
+            <img
+              src={activeEmblem.src}
+              alt={activeEmblem.label}
+              className="w-full h-full object-contain drop-shadow-sm transition-transform duration-300 group-hover:scale-105 select-none pointer-events-none"
+            />
+          </div>
+        </button>
+      );
+    };
+
+    // --- CHART.JS 1: DOMAIN ACHIEVEMENT COMPARISON CHART (COLUMN / RADAR / POLAR) ---
+    const DomainComparisonChart = ({ domains = [], chartType = 'column', selectedDomain = '전체', onSelectDomain }) => {
       const canvasRef = useRef(null);
       const chartInstanceRef = useRef(null);
 
-      // Compare the 5 vice-president domains (exclude '전체' aggregate from axes so each slice/axis is an executive domain)
+      // Compare the 5 vice-president domains (exclude '전체' aggregate from axes so each domain is compared directly)
       const domainSeries = useMemo(() => {
         const sub = domains.filter((d) => d.name !== '전체' && d.ratedCount > 0);
         return sub.length > 0 ? sub : domains;
@@ -1300,7 +1450,7 @@
 
         const labels = domainSeries.map((d) => d.name);
         const rates = domainSeries.map((d) => d.avgAchievementRate);
-        const palette = domainSeries.map((d) => {
+        const statusPalette = domainSeries.map((d) => {
           if (d.name === selectedDomain) return KHU_COLORS.red;
           if (d.avgAchievementRate >= 80) return KHU_COLORS.blue;
           if (d.avgAchievementRate >= 50) return KHU_COLORS.gold;
@@ -1309,8 +1459,168 @@
 
         const ctx = canvas.getContext('2d');
         const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const maxVal = Math.max(115, ...rates);
+        const yMax = Math.ceil(maxVal / 20) * 20;
 
-        if (chartType === 'radar') {
+        if (chartType === 'column') {
+          // Vertical Column Chart with 80% & 100% horizontal benchmark lines + exact % data labels on top
+          const columnAnnotationsPlugin = {
+            id: 'khuDomainColumnAnnotations',
+            afterDatasetsDraw(chart) {
+              const { ctx: c, chartArea, scales } = chart;
+              if (!chartArea || !scales.y) return;
+
+              const drawHLine = (val, color, label, dash) => {
+                const yPos = scales.y.getPixelForValue(val);
+                if (yPos < chartArea.top || yPos > chartArea.bottom) return;
+                c.save();
+                c.beginPath();
+                c.setLineDash(dash);
+                c.lineWidth = 1.3;
+                c.strokeStyle = color;
+                c.moveTo(chartArea.left, yPos);
+                c.lineTo(chartArea.right, yPos);
+                c.stroke();
+
+                c.setLineDash([]);
+                c.fillStyle = color;
+                c.font = '700 10px Pretendard, sans-serif';
+                c.textAlign = 'left';
+                c.textBaseline = 'middle';
+                c.fillText(label, chartArea.right + 6, yPos);
+                c.restore();
+              };
+
+              drawHLine(80, 'rgba(13, 50, 111, 0.72)', '양호 80%', [3, 3]);
+              drawHLine(100, KHU_COLORS.goldDark, '목표 100%', [5, 3]);
+
+              // Value labels on top of each vertical column (with subtle white pill so labels never clash with 80%/100% dashed lines)
+              const meta = chart.getDatasetMeta(0);
+              if (meta && meta.data) {
+                c.save();
+                c.font = '800 11px Pretendard, sans-serif';
+                c.textAlign = 'center';
+                c.textBaseline = 'middle';
+                meta.data.forEach((bar, idx) => {
+                  const val = rates[idx];
+                  const d = domainSeries[idx];
+                  const text = `${val}%`;
+                  const textWidth = c.measureText(text).width;
+                  const pillW = textWidth + 10;
+                  const pillH = 17;
+                  const pillX = bar.x - pillW / 2;
+                  const pillY = bar.y - pillH - 5;
+
+                  c.fillStyle = 'rgba(255, 255, 255, 0.92)';
+                  c.beginPath();
+                  if (typeof c.roundRect === 'function') {
+                    c.roundRect(pillX, pillY, pillW, pillH, 5);
+                  } else {
+                    c.rect(pillX, pillY, pillW, pillH);
+                  }
+                  c.fill();
+
+                  c.fillStyle = d.name === selectedDomain ? KHU_COLORS.red : getRateColor(val);
+                  c.fillText(text, bar.x, pillY + pillH / 2 + 0.5);
+                });
+                c.restore();
+              }
+            },
+          };
+
+          chartInstanceRef.current = new window.Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels,
+              datasets: [
+                {
+                  label: '영역별 평균 달성률 (%)',
+                  data: rates,
+                  backgroundColor: domainSeries.map((d) => {
+                    if (selectedDomain !== '전체' && d.name !== selectedDomain) {
+                      return 'rgba(181, 181, 181, 0.38)';
+                    }
+                    if (d.avgAchievementRate >= 100) return 'rgba(13, 50, 111, 0.94)';
+                    if (d.avgAchievementRate >= 80) return 'rgba(13, 50, 111, 0.80)';
+                    if (d.avgAchievementRate >= 50) return 'rgba(192, 163, 83, 0.88)';
+                    return 'rgba(164, 15, 22, 0.88)';
+                  }),
+                  borderColor: domainSeries.map((d) => {
+                    if (selectedDomain !== '전체' && d.name !== selectedDomain) return KHU_COLORS.silver;
+                    if (d.avgAchievementRate >= 100) return KHU_COLORS.gold;
+                    if (d.avgAchievementRate >= 80) return KHU_COLORS.blue;
+                    if (d.avgAchievementRate >= 50) return KHU_COLORS.goldDark;
+                    return KHU_COLORS.red;
+                  }),
+                  borderWidth: domainSeries.map((d) => (d.avgAchievementRate >= 100 || d.name === selectedDomain ? 2 : 1)),
+                  borderRadius: { topLeft: 8, topRight: 8, bottomLeft: 0, bottomRight: 0 },
+                  maxBarThickness: 46,
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              layout: { padding: { top: 22, right: 56, left: 2, bottom: 2 } },
+              animation: reducedMotion ? false : { duration: 750, easing: 'easeOutQuart' },
+              onClick: (_, elements) => {
+                if (elements && elements.length > 0 && onSelectDomain) {
+                  const clicked = domainSeries[elements[0].index];
+                  if (clicked) {
+                    onSelectDomain(selectedDomain === clicked.name ? '전체' : clicked.name);
+                  }
+                }
+              },
+              scales: {
+                y: {
+                  beginAtZero: true,
+                  max: yMax,
+                  grid: { color: 'rgba(181, 181, 181, 0.25)' },
+                  ticks: {
+                    stepSize: 20,
+                    color: KHU_COLORS.gray,
+                    font: { size: 10, family: 'Pretendard, sans-serif' },
+                    callback: (v) => `${v}%`,
+                  },
+                },
+                x: {
+                  grid: { display: false },
+                  ticks: {
+                    color: '#141923',
+                    font: { size: 12, weight: '700', family: 'Pretendard, sans-serif' },
+                  },
+                },
+              },
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  backgroundColor: 'rgba(13, 50, 111, 0.95)',
+                  titleColor: '#FFFFFF',
+                  bodyColor: '#EEF3FA',
+                  borderColor: KHU_COLORS.gold,
+                  borderWidth: 1,
+                  padding: 12,
+                  cornerRadius: 10,
+                  callbacks: {
+                    title: (items) => {
+                      const d = domainSeries[items[0].dataIndex];
+                      return d ? `${d.label} (${d.name})` : '';
+                    },
+                    label: (item) => {
+                      const d = domainSeries[item.dataIndex];
+                      return [
+                        ` 평균 달성률: ${d.avgAchievementRate}%`,
+                        ` 평가 지표: ${d.ratedCount}건 / 전체 ${d.totalCount}건`,
+                        ` 양호 ${d.statusDistribution['양호']} · 주의 ${d.statusDistribution['주의']} · 미흡 ${d.statusDistribution['미흡']}`,
+                      ];
+                    },
+                  },
+                },
+              },
+            },
+            plugins: [columnAnnotationsPlugin],
+          });
+        } else if (chartType === 'radar') {
           chartInstanceRef.current = new window.Chart(ctx, {
             type: 'radar',
             data: {
@@ -1322,7 +1632,7 @@
                   backgroundColor: 'rgba(13, 50, 111, 0.14)',
                   borderColor: KHU_COLORS.blue,
                   borderWidth: 2.5,
-                  pointBackgroundColor: palette,
+                  pointBackgroundColor: statusPalette,
                   pointBorderColor: '#FFFFFF',
                   pointBorderWidth: 2,
                   pointRadius: domainSeries.map((d) => (d.name === selectedDomain ? 7 : 5)),
@@ -1411,17 +1721,16 @@
             },
           });
         } else {
-          // Doughnut chart showing comparative domain achievement weights with distinct KHU palette
-          const donutColors = [
-            KHU_COLORS.blue,
-            '#1B4994',
-            KHU_COLORS.gold,
-            KHU_COLORS.red,
-            '#4A6FA5',
-            KHU_COLORS.gray,
+          // Polar Area Chart: equal angle per domain, RADIUS directly reflects achievement rate difference
+          const polarFills = [
+            'rgba(13, 50, 111, 0.80)',
+            'rgba(192, 163, 83, 0.82)',
+            'rgba(27, 73, 148, 0.86)',
+            'rgba(164, 15, 22, 0.78)',
+            'rgba(74, 111, 165, 0.80)',
           ];
           chartInstanceRef.current = new window.Chart(ctx, {
-            type: 'doughnut',
+            type: 'polarArea',
             data: {
               labels: domainSeries.map((d) => `${d.name} (${d.avgAchievementRate}%)`),
               datasets: [
@@ -1430,19 +1739,17 @@
                   data: rates,
                   backgroundColor: domainSeries.map((d, i) =>
                     selectedDomain !== '전체' && d.name !== selectedDomain
-                      ? 'rgba(181, 181, 181, 0.35)'
-                      : donutColors[i % donutColors.length]
+                      ? 'rgba(181, 181, 181, 0.30)'
+                      : polarFills[i % polarFills.length]
                   ),
                   borderColor: '#FFFFFF',
-                  borderWidth: 3,
-                  hoverOffset: 8,
+                  borderWidth: 2,
                 },
               ],
             },
             options: {
               responsive: true,
               maintainAspectRatio: false,
-              cutout: '62%',
               animation: reducedMotion ? false : { duration: 750, easing: 'easeOutQuart' },
               onClick: (_, elements) => {
                 if (elements && elements.length > 0 && onSelectDomain) {
@@ -1452,13 +1759,28 @@
                   }
                 }
               },
+              scales: {
+                r: {
+                  beginAtZero: true,
+                  suggestedMax: Math.max(115, ...rates),
+                  grid: { color: 'rgba(181, 181, 181, 0.32)' },
+                  ticks: {
+                    stepSize: 25,
+                    backdropColor: 'rgba(255, 255, 255, 0.86)',
+                    backdropPadding: 3,
+                    color: '#3E4654',
+                    font: { size: 10, weight: '600', family: 'Pretendard, sans-serif' },
+                    callback: (v) => `${v}%`,
+                  },
+                },
+              },
               plugins: {
                 legend: {
                   position: 'bottom',
                   labels: {
                     usePointStyle: true,
                     boxWidth: 9,
-                    padding: 14,
+                    padding: 12,
                     color: '#3E4654',
                     font: { size: 11, weight: '600', family: 'Pretendard, sans-serif' },
                   },
@@ -1834,7 +2156,7 @@
       const [selectedDomain, setSelectedDomain] = useState('전체');
       const [selectedType, setSelectedType] = useState('전체');
       const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
-      const [domainChartType, setDomainChartType] = useState('radar'); // 'radar' | 'doughnut'
+      const [domainChartType, setDomainChartType] = useState('column'); // 'column' | 'radar' | 'polar'
       const [searchQuery, setSearchQuery] = useState('');
       const [sortBy, setSortBy] = useState('default'); // 'default' | 'rate-desc' | 'rate-asc' | 'name'
       const [hideUnrated, setHideUnrated] = useState(false);
@@ -2012,21 +2334,21 @@
                 </p>
               </div>
 
-              {/* Right Executive Highlight Card */}
-              <div className="flex-shrink-0 bg-surface rounded-card p-5 border border-khu-blue/15 shadow-card w-full lg:w-[330px] relative overflow-hidden">
+              {/* Right Executive Highlight Card (Compact + Random KHU Emblem Showcase) */}
+              <div className="flex-shrink-0 bg-surface rounded-card px-5 py-4 border border-khu-blue/15 shadow-card w-full lg:w-[324px] relative overflow-hidden">
                 <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-khu-red via-khu-gold to-khu-blue"></div>
                 <div className="flex items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-khu-gold-dark">
+                  <div className="space-y-1.5 min-w-0">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-khu-gold-dark block">
                       Executive Pulse · {selectedDomain}
                     </span>
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-3xl font-extrabold text-khu-blue tabular-nums">
+                      <span className="text-3xl font-extrabold text-khu-blue tabular-nums leading-none">
                         <AnimatedNumber value={activeStats.avgRate} decimals={1} suffix="%" duration={850} />
                       </span>
                       <span className="text-xs text-khu-gray font-semibold">평균 달성</span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       <span className="text-[11px] font-semibold px-2 py-0.5 rounded-pill bg-khu-gold-soft text-khu-gold-dark border border-khu-gold/40">
                         ★ 100%+ 초과 {activeStats.exceededCount}건
                       </span>
@@ -2035,24 +2357,7 @@
                       </span>
                     </div>
                   </div>
-                  <ProgressRing progress={activeStats.avgRate} size={70} strokeWidth={6} goodThreshold={80} />
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-khu-silver/30 flex items-center justify-between text-[11px]">
-                  <button
-                    onClick={onSwitchToGenerated}
-                    className="text-khu-blue font-semibold hover:text-khu-red transition-colors inline-flex items-center gap-1"
-                  >
-                    <span>← 생성과제 현황으로 플립</span>
-                  </button>
-                  <button
-                    onClick={onRefresh}
-                    disabled={syncing}
-                    className="text-khu-gray hover:text-khu-blue font-semibold inline-flex items-center gap-1 disabled:opacity-50"
-                  >
-                    <IconRefresh spinning={syncing} />
-                    <span>시트 동기화</span>
-                  </button>
+                  <RandomEmblemShowcase size={86} />
                 </div>
               </div>
             </div>
@@ -2061,11 +2366,11 @@
             {/* KPI CARDS (4종: 평균 달성률, 양호, 주의, 미흡)                 */}
             {/* ============================================================ */}
             <div ref={kpiGridRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {/* 1. Average Achievement Rate */}
+              {/* 1. Average Achievement Rate (with Circular Progress Ring) */}
               <div className="ft-kpi-card bg-surface rounded-card p-6 border border-khu-blue/15 shadow-card interactive-card hover:shadow-card-hover flex flex-col justify-between relative overflow-hidden">
                 <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-khu-blue via-khu-gold to-khu-red"></div>
                 <div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs uppercase tracking-wider text-khu-gray font-semibold">
                       {selectedDomain === '전체' ? '전체 평균 달성률' : `${selectedDomain} 평균 달성률`}
                     </span>
@@ -2073,13 +2378,20 @@
                       KPI AVG
                     </span>
                   </div>
-                  <div className="mt-3 flex items-baseline space-x-2">
-                    <span className="text-5xl font-extrabold tracking-tight text-khu-blue tabular-nums">
-                      <AnimatedNumber value={activeStats.avgRate} decimals={1} suffix="%" duration={950} />
-                    </span>
-                    <span className="text-xs text-khu-gray font-semibold">
-                      / {activeStats.ratedCount}지표
-                    </span>
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-1.5 flex-wrap">
+                        <span className="text-4xl xl:text-[42px] font-extrabold tracking-tight text-khu-blue tabular-nums leading-none">
+                          <AnimatedNumber value={activeStats.avgRate} decimals={1} suffix="%" duration={950} />
+                        </span>
+                        <span className="text-xs text-khu-gray font-semibold whitespace-nowrap">
+                          / {activeStats.ratedCount}지표
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex-shrink-0">
+                      <ProgressRing progress={activeStats.avgRate} size={60} strokeWidth={5.5} goodThreshold={80} />
+                    </div>
                   </div>
                 </div>
 
@@ -2320,11 +2632,21 @@
                   </p>
                 </div>
 
-                {/* Radar / Doughnut Toggle */}
+                {/* Column / Radar / Polar Toggle */}
                 <div className="inline-flex items-center p-0.5 rounded-btn bg-surface-subtle border border-khu-silver/40 flex-shrink-0">
                   <button
+                    onClick={() => setDomainChartType('column')}
+                    className={`inline-flex items-center px-2 py-1 rounded-btn text-[11px] font-semibold transition-all ${
+                      domainChartType === 'column'
+                        ? 'bg-khu-blue text-white shadow-sm'
+                        : 'text-khu-gray hover:text-khu-blue'
+                    }`}
+                  >
+                    <IconColumn /> 세로막대
+                  </button>
+                  <button
                     onClick={() => setDomainChartType('radar')}
-                    className={`inline-flex items-center px-2.5 py-1 rounded-btn text-[11px] font-semibold transition-all ${
+                    className={`inline-flex items-center px-2 py-1 rounded-btn text-[11px] font-semibold transition-all ${
                       domainChartType === 'radar'
                         ? 'bg-khu-blue text-white shadow-sm'
                         : 'text-khu-gray hover:text-khu-blue'
@@ -2333,19 +2655,19 @@
                     <IconRadar /> 레이더
                   </button>
                   <button
-                    onClick={() => setDomainChartType('doughnut')}
-                    className={`inline-flex items-center px-2.5 py-1 rounded-btn text-[11px] font-semibold transition-all ${
-                      domainChartType === 'doughnut'
+                    onClick={() => setDomainChartType('polar')}
+                    className={`inline-flex items-center px-2 py-1 rounded-btn text-[11px] font-semibold transition-all ${
+                      domainChartType === 'polar'
                         ? 'bg-khu-blue text-white shadow-sm'
                         : 'text-khu-gray hover:text-khu-blue'
                     }`}
                   >
-                    <IconDonut /> 도넛
+                    <IconPolar /> 폴라
                   </button>
                 </div>
               </div>
 
-              <DomainRadarDonutChart
+              <DomainComparisonChart
                 domains={domains}
                 chartType={domainChartType}
                 selectedDomain={selectedDomain}
@@ -3559,15 +3881,12 @@
                   <span className="h-4 w-[1px] bg-khu-silver/50 mx-1" aria-hidden="true"></span>
                   <button
                     type="button"
-                    onClick={() => flipToView('fixed')}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-pill text-xs font-bold transition-all active:scale-95 border ${
-                      activeView === 'fixed'
-                        ? 'bg-khu-blue text-white border-khu-blue shadow-sm'
-                        : 'bg-khu-gold-soft/75 text-khu-blue border-khu-gold/55 hover:bg-khu-blue hover:text-white hover:border-khu-blue'
-                    }`}
+                    onClick={() => flipToView(activeView === 'fixed' ? 'generated' : 'fixed')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-pill text-xs font-bold transition-all active:scale-95 border bg-khu-gold-soft/75 text-khu-blue border-khu-gold/55 hover:bg-khu-blue hover:text-white hover:border-khu-blue"
+                    title={activeView === 'fixed' ? '생성과제 현황으로 전환' : '고정과제 현황으로 전환'}
                   >
-                    <IconTarget />
-                    <span>고정과제 현황</span>
+                    {activeView === 'fixed' ? <IconLayers /> : <IconTarget />}
+                    <span>{activeView === 'fixed' ? '생성과제 현황' : '고정과제 현황'}</span>
                   </button>
                 </nav>
 
